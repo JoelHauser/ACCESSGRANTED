@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,7 +39,7 @@ namespace ACCESSGRANTED
             float edge = w * 0.5f - 72f;
             float stripHalf = w * 0.5f - 118f;
             left = right = strip = default;
-            strip = Rect.MinMaxRect(-stripHalf, ArtStripBottom, stripHalf, ArtStripTop);
+            strip = UMath.MinMaxRect(-stripHalf, ArtStripBottom, stripHalf, ArtStripTop);
             switch (_layout)
             {
                 case LayoutKind.Centered:
@@ -47,8 +48,8 @@ namespace ACCESSGRANTED
                     {
                         return false;
                     }
-                    left = Rect.MinMaxRect(-edge, ArtFloor, -360f, ArtTop);
-                    right = Rect.MinMaxRect(360f, ArtFloor, edge, ArtUnderMemo);
+                    left = UMath.MinMaxRect(-edge, ArtFloor, -360f, ArtTop);
+                    right = UMath.MinMaxRect(360f, ArtFloor, edge, ArtUnderMemo);
                     return true;
                 case LayoutKind.Sidebar:
                 {
@@ -59,9 +60,9 @@ namespace ACCESSGRANTED
                         return false;
                     }
                     float middle = (open + edge) * 0.5f;
-                    left = Rect.MinMaxRect(open, ArtFloor, middle - 20f, ArtTop);
-                    right = Rect.MinMaxRect(middle + 20f, ArtFloor, edge, ArtUnderMemo);
-                    strip = Rect.MinMaxRect(open, ArtStripBottom, Mathf.Min(edge, stripHalf), ArtStripTop);
+                    left = UMath.MinMaxRect(open, ArtFloor, middle - 20f, ArtTop);
+                    right = UMath.MinMaxRect(middle + 20f, ArtFloor, edge, ArtUnderMemo);
+                    strip = UMath.MinMaxRect(open, ArtStripBottom, UMath.Min(edge, stripHalf), ArtStripTop);
                     return true;
                 }
                 case LayoutKind.Split:
@@ -71,8 +72,8 @@ namespace ACCESSGRANTED
                     bool brandLeft = _layout == LayoutKind.Split;
                     const float UnderBrand = -160f;
                     const float UnderReadout = -120f;
-                    left = Rect.MinMaxRect(-edge, ArtFloor, -30f, brandLeft ? UnderBrand : UnderReadout);
-                    right = Rect.MinMaxRect(30f, ArtFloor, edge, brandLeft ? UnderReadout : UnderBrand);
+                    left = UMath.MinMaxRect(-edge, ArtFloor, -30f, brandLeft ? UnderBrand : UnderReadout);
+                    right = UMath.MinMaxRect(30f, ArtFloor, edge, brandLeft ? UnderReadout : UnderBrand);
                     return true;
                 }
                 default:
@@ -128,8 +129,8 @@ namespace ACCESSGRANTED
             protected Rect Sz { get { Zones(); return _strip; } }
             protected Rect Zone(int side) => side == 0 ? Lz : Rz;
             /// <summary>The taller zone, for the one big piece; the other gets the rest.</summary>
-            protected Rect Tall => Lz.height >= Rz.height ? Lz : Rz;
-            protected Rect Other => Lz.height >= Rz.height ? Rz : Lz;
+            protected Rect Tall => UMath.Height(Lz) >= UMath.Height(Rz) ? Lz : Rz;
+            protected Rect Other => UMath.Height(Lz) >= UMath.Height(Rz) ? Rz : Lz;
 
             protected override bool Seeded => true;
 
@@ -141,7 +142,7 @@ namespace ACCESSGRANTED
             protected RectTransform Clip(Rect area)
             {
                 RectTransform rect = MakeRect("Clip", R);
-                Place(rect, area.center.x * U, area.center.y * U, area.width * U, area.height * U);
+                Place(rect, UMath.Center(area).x * U, UMath.Center(area).y * U, UMath.Width(area) * U, UMath.Height(area) * U);
                 rect.gameObject.AddComponent<RectMask2D>();
                 return rect;
             }
@@ -166,8 +167,8 @@ namespace ACCESSGRANTED
             protected override void Build()
             {
                 Rect strip = Sz;
-                float half = strip.width * 0.5f;
-                float h = strip.height * 0.5f;
+                float half = UMath.Width(strip) * 0.5f;
+                float h = UMath.Height(strip) * 0.5f;
                 RectTransform clip = Clip(strip);
                 Shape paper = Draw(0f, 0f, clip);
                 for (float x = -half; x <= half; x += 40f)
@@ -182,7 +183,7 @@ namespace ACCESSGRANTED
 
                 _trace = Draw(0f, Baseline, clip);
                 float start = -half - Period;
-                Vector2 last = Vector2.zero;
+                Vector2 last = UMath.Vector2Zero;
                 for (float x = start; x <= half + Period; x += 5f)
                 {
                     float p = ((x - start) % Period) / Period;
@@ -199,12 +200,12 @@ namespace ACCESSGRANTED
             /// <summary>One heartbeat: P wave, the QRS spike, T wave, flat between.</summary>
             private static float Wave(float p)
             {
-                if (p >= 0.10f && p < 0.18f) return 8f * Mathf.Sin(Mathf.PI * (p - 0.10f) / 0.08f);
+                if (p >= 0.10f && p < 0.18f) return 8f * UMath.Sin(Mathf.PI * (p - 0.10f) / 0.08f);
                 if (p >= 0.24f && p < 0.27f) return -10f * (p - 0.24f) / 0.03f;
-                if (p >= 0.27f && p < 0.30f) return Mathf.Lerp(-10f, 58f, (p - 0.27f) / 0.03f);
-                if (p >= 0.30f && p < 0.33f) return Mathf.Lerp(58f, -18f, (p - 0.30f) / 0.03f);
-                if (p >= 0.33f && p < 0.36f) return Mathf.Lerp(-18f, 0f, (p - 0.33f) / 0.03f);
-                if (p >= 0.46f && p < 0.60f) return 14f * Mathf.Sin(Mathf.PI * (p - 0.46f) / 0.14f);
+                if (p >= 0.27f && p < 0.30f) return UMath.Lerp(-10f, 58f, (p - 0.27f) / 0.03f);
+                if (p >= 0.30f && p < 0.33f) return UMath.Lerp(58f, -18f, (p - 0.30f) / 0.03f);
+                if (p >= 0.33f && p < 0.36f) return UMath.Lerp(-18f, 0f, (p - 0.33f) / 0.03f);
+                if (p >= 0.46f && p < 0.60f) return 14f * UMath.Sin(Mathf.PI * (p - 0.46f) / 0.14f);
                 return 0f;
             }
 
@@ -228,25 +229,25 @@ namespace ACCESSGRANTED
                 for (int s = 0; s < 2; s++)
                 {
                     Rect zone = Zone(s);
-                    float amplitude = Mathf.Min(64f, zone.width * 0.3f);
-                    float h = zone.height;
+                    float amplitude = UMath.Min(64f, UMath.Width(zone) * 0.3f);
+                    float h = UMath.Height(zone);
                     RectTransform clip = Clip(zone);
                     Shape helix = _helices[s] = Draw(0f, 0f, clip);
                     float start = -h * 0.5f - Wavelength;
                     float phase = s * Mathf.PI * 0.5f;
-                    Vector2 lastA = Vector2.zero;
-                    Vector2 lastB = Vector2.zero;
+                    Vector2 lastA = UMath.Vector2Zero;
+                    Vector2 lastB = UMath.Vector2Zero;
                     int rung = 0;
                     for (float y = start; y <= h * 0.5f + Wavelength; y += 6f)
                     {
                         float a = (y - start) / Wavelength * Mathf.PI * 2f + phase;
-                        Vector2 pa = P(Mathf.Sin(a) * amplitude, y);
-                        Vector2 pb = P(Mathf.Sin(a + Mathf.PI) * amplitude, y);
+                        Vector2 pa = P(UMath.Sin(a) * amplitude, y);
+                        Vector2 pb = P(UMath.Sin(a + Mathf.PI) * amplitude, y);
                         if (y > start)
                         {
                             // The strand in front is brighter than the one behind.
-                            helix.Line(lastA, pa, 2f * U, Mathf.Cos(a) > 0f ? Line : Soft);
-                            helix.Line(lastB, pb, 2f * U, Mathf.Cos(a) > 0f ? Soft : Line);
+                            helix.Line(lastA, pa, 2f * U, UMath.Cos(a) > 0f ? Line : Soft);
+                            helix.Line(lastB, pb, 2f * U, UMath.Cos(a) > 0f ? Soft : Line);
                         }
                         if (rung++ % 5 == 0)
                         {
@@ -285,10 +286,10 @@ namespace ACCESSGRANTED
                 for (int s = 0; s < 2; s++)
                 {
                     Rect zone = Zone(s);
-                    float left = zone.xMin + 10f;
-                    float right = zone.xMax - 10f;
-                    float top = zone.yMax - 10f;
-                    float bottom = zone.yMin + 10f;
+                    float left = UMath.XMin(zone) + 10f;
+                    float right = UMath.XMax(zone) - 10f;
+                    float top = UMath.YMax(zone) - 10f;
+                    float bottom = UMath.YMin(zone) + 10f;
                     float cx = (left + right) * 0.5f;
                     Outline(plan, cx, (top + bottom) * 0.5f, right - left, top - bottom, 2f, Line);
 
@@ -301,7 +302,7 @@ namespace ACCESSGRANTED
                     _high[s] = top - 20f;
                     _walked[s] = Range(0f, 1f);
                     _guards[s] = Draw();
-                    _guards[s].Disc(Vector2.zero, 5f * U, A(T.Accent, 160));
+                    _guards[s].Disc(UMath.Vector2Zero, 5f * U, A(T.Accent, 160));
                     _guards[s].Commit();
                 }
                 plan.Commit();
@@ -313,7 +314,7 @@ namespace ACCESSGRANTED
                 float y = top;
                 while (y > bottom)
                 {
-                    float next = Mathf.Max(bottom, y - Range(90f, 150f));
+                    float next = UMath.Max(bottom, y - Range(90f, 150f));
                     if (next - bottom < 60f)
                     {
                         next = bottom;
@@ -336,7 +337,7 @@ namespace ACCESSGRANTED
                     float length = _high[s] - _low[s];
                     _walked[s] = (_walked[s] + Dt * 45f / length) % 2f;
                     float along = _walked[s] < 1f ? _walked[s] : 2f - _walked[s];
-                    _guards[s].rectTransform.anchoredPosition = P(_x[s], Mathf.Lerp(_low[s], _high[s], along));
+                    _guards[s].rectTransform.anchoredPosition = P(_x[s], UMath.Lerp(_low[s], _high[s], along));
                     _guards[s].canvasRenderer.SetAlpha((t + s * 0.6f) % 1.2f < 0.8f ? 1f : 0.4f);
                 }
             }
@@ -358,21 +359,21 @@ namespace ACCESSGRANTED
             {
                 Rect l = Lz;
                 Rect r = Rz;
-                float y = Sz.center.y;
-                float jl = l.width * 0.28f;
-                float jr = r.width * 0.28f;
+                float y = UMath.Center(Sz).y;
+                float jl = UMath.Width(l) * 0.28f;
+                float jr = UMath.Width(r) * 0.28f;
                 // A stop where a zone meets the strip is in both, so every leg stays in one of them.
                 _points = new[]
                 {
-                    new Vector2(l.center.x + Range(-jl, jl), Mathf.Lerp(l.yMin, l.yMax, 0.92f)),
-                    new Vector2(l.center.x + Range(-jl, jl), Mathf.Lerp(l.yMin, l.yMax, 0.62f)),
-                    new Vector2(l.center.x + Range(-jl, jl), Mathf.Lerp(l.yMin, l.yMax, 0.32f)),
-                    new Vector2(l.center.x, y + Range(-20f, 20f)),
-                    new Vector2(Mathf.Lerp(l.center.x, r.center.x, 1f / 3f), y + Range(-25f, 25f)),
-                    new Vector2(Mathf.Lerp(l.center.x, r.center.x, 2f / 3f), y + Range(-25f, 25f)),
-                    new Vector2(r.center.x, y + Range(-20f, 20f)),
-                    new Vector2(r.center.x + Range(-jr, jr), Mathf.Lerp(r.yMin, r.yMax, 0.45f)),
-                    new Vector2(r.center.x + Range(-jr, jr), Mathf.Lerp(r.yMin, r.yMax, 0.92f)),
+                    new Vector2 { x = UMath.Center(l).x + Range(-jl, jl), y = UMath.Lerp(UMath.YMin(l), UMath.YMax(l), 0.92f) },
+                    new Vector2 { x = UMath.Center(l).x + Range(-jl, jl), y = UMath.Lerp(UMath.YMin(l), UMath.YMax(l), 0.62f) },
+                    new Vector2 { x = UMath.Center(l).x + Range(-jl, jl), y = UMath.Lerp(UMath.YMin(l), UMath.YMax(l), 0.32f) },
+                    new Vector2 { x = UMath.Center(l).x, y = y + Range(-20f, 20f) },
+                    new Vector2 { x = UMath.Lerp(UMath.Center(l).x, UMath.Center(r).x, 1f / 3f), y = y + Range(-25f, 25f) },
+                    new Vector2 { x = UMath.Lerp(UMath.Center(l).x, UMath.Center(r).x, 2f / 3f), y = y + Range(-25f, 25f) },
+                    new Vector2 { x = UMath.Center(r).x, y = y + Range(-20f, 20f) },
+                    new Vector2 { x = UMath.Center(r).x + Range(-jr, jr), y = UMath.Lerp(UMath.YMin(r), UMath.YMax(r), 0.45f) },
+                    new Vector2 { x = UMath.Center(r).x + Range(-jr, jr), y = UMath.Lerp(UMath.YMin(r), UMath.YMax(r), 0.92f) },
                 };
                 _at = new float[_points.Length];
                 Shape dashes = Draw();
@@ -380,12 +381,12 @@ namespace ACCESSGRANTED
                 {
                     Vector2 a = _points[i];
                     Vector2 b = _points[i + 1];
-                    float length = Vector2.Distance(a, b);
+                    float length = UMath.Distance(a, b);
                     _at[i + 1] = _at[i] + length;
                     for (float d = 0f; d < length; d += 14f)
                     {
-                        Vector2 from = Vector2.Lerp(a, b, d / length);
-                        Vector2 to = Vector2.Lerp(a, b, Mathf.Min(d + 7f, length) / length);
+                        Vector2 from = UMath.Lerp(a, b, d / length);
+                        Vector2 to = UMath.Lerp(a, b, UMath.Min(d + 7f, length) / length);
                         dashes.Line(P(from.x, from.y), P(to.x, to.y), 1.5f * U, Soft);
                     }
                 }
@@ -396,7 +397,7 @@ namespace ACCESSGRANTED
                 dashes.Commit();
                 _done = Draw();
                 _marker = Draw();
-                _marker.Disc(Vector2.zero, 6f * U, A(T.Accent, 170));
+                _marker.Disc(UMath.Vector2Zero, 6f * U, A(T.Accent, 170));
                 _marker.Commit();
             }
 
@@ -409,10 +410,10 @@ namespace ACCESSGRANTED
                 {
                     leg++;
                 }
-                float share = Mathf.Clamp01((d - _at[leg]) / Mathf.Max(1f, _at[leg + 1] - _at[leg]));
-                Vector2 at = Vector2.Lerp(_points[leg], _points[leg + 1], share);
+                float share = UMath.Clamp01((d - _at[leg]) / UMath.Max(1f, _at[leg + 1] - _at[leg]));
+                Vector2 at = UMath.Lerp(_points[leg], _points[leg + 1], share);
                 _marker.rectTransform.anchoredPosition = P(at.x, at.y);
-                if (Mathf.Abs(d - _drawn) < 4f)
+                if (UMath.Abs(d - _drawn) < 4f)
                 {
                     return;
                 }
@@ -440,20 +441,20 @@ namespace ACCESSGRANTED
                 for (int s = 0; s < 2; s++)
                 {
                     Rect zone = Zone(s);
-                    float left = zone.xMin + 10f;
-                    float right = zone.xMax - 10f;
-                    for (float y = zone.yMax - 20f; y > zone.yMin + 10f; y -= 26f)
+                    float left = UMath.XMin(zone) + 10f;
+                    float right = UMath.XMax(zone) - 10f;
+                    for (float y = UMath.YMax(zone) - 20f; y > UMath.YMin(zone) + 10f; y -= 26f)
                     {
                         // Now and then a short line ends a paragraph.
-                        float end = Rng.NextDouble() < 0.15 ? Mathf.Lerp(left, right, Range(0.3f, 0.7f)) : right;
+                        float end = Rng.NextDouble() < 0.15 ? UMath.Lerp(left, right, Range(0.3f, 0.7f)) : right;
                         float x = left;
                         while (x < end - 30f)
                         {
-                            float wordEnd = Mathf.Min(x + Range(30f, 100f), end);
+                            float wordEnd = UMath.Min(x + Range(30f, 100f), end);
                             text.Line(P(x, y), P(wordEnd, y), 7f * U, A(T.Accent, 16));
                             if (Rng.NextDouble() < 0.12)
                             {
-                                _bars.Add(new Vector4(x - 3f, y, wordEnd + 3f, 0f));
+                                _bars.Add(new Vector4 { x = x - 3f, y = y, z = wordEnd + 3f, w = 0f });
                             }
                             x = wordEnd + 14f;
                         }
@@ -471,7 +472,7 @@ namespace ACCESSGRANTED
 
             internal override void Animate(float t)
             {
-                int count = Mathf.FloorToInt(Progress * _bars.Count);
+                int count = UMath.FloorToInt(Progress * _bars.Count);
                 if (count == _drawn)
                 {
                     return;
@@ -481,7 +482,7 @@ namespace ACCESSGRANTED
                 for (int i = 0; i < count; i++)
                 {
                     Vector4 bar = _bars[i];
-                    _redactions.Line(P(bar.x, bar.y), P(bar.z, bar.y), 13f * U, A(new Color32(0, 0, 0, 255), 170));
+                    _redactions.Line(P(bar.x, bar.y), P(bar.z, bar.y), 13f * U, A(new Color32 { r = 0, g = 0, b = 0, a = 255 }, 170));
                 }
                 _redactions.Commit();
             }
@@ -504,10 +505,10 @@ namespace ACCESSGRANTED
             {
                 // Sized to the zone; everything on it scales with the radius.
                 Rect zone = Tall;
-                _r = Mathf.Min(200f, zone.width * 0.4f, zone.height * 0.4f);
+                _r = UMath.Min(200f, UMath.Width(zone) * 0.4f, UMath.Height(zone) * 0.4f);
                 float k = _r / 220f;
-                float x = zone.center.x;
-                float y = zone.center.y;
+                float x = UMath.Center(zone).x;
+                float y = UMath.Center(zone).y;
                 Shape seal = Draw(x, y);
                 seal.Arc((_r + 26f * k) * U, 1.5f * U, 0f, 360f, Soft);
                 seal.Arc((_r - 30f * k) * U, 2f * U, 0f, 360f, Soft);
@@ -519,10 +520,10 @@ namespace ACCESSGRANTED
                 float r = 70f * k * U;
                 float gap = r * LogoGap;
                 Color32 mark = A(T.Accent, 40);
-                AddPiece(seal, new Vector2(-r, 0f), new Vector2(0f, r), gap, mark, null);
-                AddPiece(seal, new Vector2(0f, r), new Vector2(r, 0f), gap, mark, null);
-                AddPiece(seal, new Vector2(-r, 0f), new Vector2(0f, -r), gap, mark, null);
-                AddPiece(seal, new Vector2(r, 0f), new Vector2(0f, -r), gap, mark, A(T.Ink, 200));
+                AddPiece(seal, new Vector2 { x = -r, y = 0f }, new Vector2 { x = 0f, y = r }, gap, mark, null);
+                AddPiece(seal, new Vector2 { x = 0f, y = r }, new Vector2 { x = r, y = 0f }, gap, mark, null);
+                AddPiece(seal, new Vector2 { x = -r, y = 0f }, new Vector2 { x = 0f, y = -r }, gap, mark, null);
+                AddPiece(seal, new Vector2 { x = r, y = 0f }, new Vector2 { x = 0f, y = -r }, gap, mark, A(T.Ink, 200));
                 seal.Commit();
                 _ring = Draw(x, y);
 
@@ -534,8 +535,8 @@ namespace ACCESSGRANTED
                     float angle = i * 360f / Rim.Length;
                     Vector2 at = Polar(_r * U, angle);
                     TMPro.TextMeshProUGUI letter = _letters[i] = Label(Rim[i].ToString(), 0f, 0f, 30f * k, 22f * k, A(T.Accent, 60), TMPro.TextAlignmentOptions.Center, null, 0f);
-                    letter.rectTransform.anchoredPosition = P(x, y) + at;
-                    letter.rectTransform.localEulerAngles = new Vector3(0f, 0f, -angle);
+                    letter.rectTransform.anchoredPosition = UMath.Add(P(x, y), at);
+                    letter.rectTransform.localEulerAngles = new Vector3 { x = 0f, y = 0f, z = -angle };
                     letter.canvasRenderer.SetAlpha(0f);
                     _angles[i] = angle;
                 }
@@ -543,7 +544,7 @@ namespace ACCESSGRANTED
 
             internal override void Animate(float t)
             {
-                int degrees = Mathf.FloorToInt(Progress * 360f);
+                int degrees = UMath.FloorToInt(Progress * 360f);
                 if (degrees == _drawn)
                 {
                     return;
@@ -567,26 +568,26 @@ namespace ACCESSGRANTED
 
             protected override void Build()
             {
-                float tallest = Mathf.Min(Lz.height, Rz.height) - 30f;
+                float tallest = UMath.Min(UMath.Height(Lz), UMath.Height(Rz)) - 30f;
                 float trend = 0.2f;
                 Shape axis = Draw();
                 for (int s = 0; s < 2; s++)
                 {
                     Rect zone = Zone(s);
-                    int count = Mathf.Max(4, Mathf.RoundToInt(zone.width / 56f));
-                    float slot = zone.width * 0.9f / count;
-                    float left = zone.xMin + zone.width * 0.05f;
-                    axis.Line(P(left, zone.yMin), P(left + zone.width * 0.9f, zone.yMin), 1.5f * U, Soft);
+                    int count = UMath.Max(4, UMath.RoundToInt(UMath.Width(zone) / 56f));
+                    float slot = UMath.Width(zone) * 0.9f / count;
+                    float left = UMath.XMin(zone) + UMath.Width(zone) * 0.05f;
+                    axis.Line(P(left, UMath.YMin(zone)), P(left + UMath.Width(zone) * 0.9f, UMath.YMin(zone)), 1.5f * U, Soft);
                     for (int i = 0; i < count; i++)
                     {
-                        trend = Mathf.Clamp(trend + Range(-0.06f, 0.14f), 0.12f, 1f);
+                        trend = UMath.Clamp(trend + Range(-0.06f, 0.14f), 0.12f, 1f);
                         _heights.Add(trend * tallest);
                         Image bar = MakeImage("Bar", R, A(T.Accent, 14));
                         RectTransform rect = bar.rectTransform;
-                        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                        rect.pivot = new Vector2(0.5f, 0f);
-                        rect.anchoredPosition = P(left + slot * (i + 0.5f), zone.yMin);
-                        rect.sizeDelta = new Vector2(Mathf.Round(slot * 0.6f * U), 0f);
+                        rect.anchorMin = rect.anchorMax = new Vector2 { x = 0.5f, y = 0.5f };
+                        rect.pivot = new Vector2 { x = 0.5f, y = 0f };
+                        rect.anchoredPosition = P(left + slot * (i + 0.5f), UMath.YMin(zone));
+                        rect.sizeDelta = new Vector2 { x = UMath.Round(slot * 0.6f * U), y = 0f };
                         _bars.Add(bar);
                     }
                 }
@@ -598,12 +599,12 @@ namespace ACCESSGRANTED
                 // Bars rise left to right, each in its turn.
                 for (int i = 0; i < _bars.Count; i++)
                 {
-                    float share = Mathf.Clamp01(Progress * _bars.Count - i);
-                    float h = Mathf.Round(_heights[i] * share * U);
+                    float share = UMath.Clamp01(Progress * _bars.Count - i);
+                    float h = UMath.Round(_heights[i] * share * U);
                     RectTransform rect = _bars[i].rectTransform;
                     if (rect.sizeDelta.y != h)
                     {
-                        rect.sizeDelta = new Vector2(rect.sizeDelta.x, h);
+                        rect.sizeDelta = new Vector2 { x = rect.sizeDelta.x, y = h };
                     }
                 }
             }
@@ -642,9 +643,9 @@ namespace ACCESSGRANTED
 
             private void BuildPrint(Rect zone)
             {
-                _x = zone.center.x;
-                _y = zone.center.y;
-                _h = Mathf.Min(520f, zone.height * 0.75f, zone.width * 0.9f / Aspect);
+                _x = UMath.Center(zone).x;
+                _y = UMath.Center(zone).y;
+                _h = UMath.Min(520f, UMath.Height(zone) * 0.75f, UMath.Width(zone) * 0.9f / Aspect);
                 float w = _h * Aspect;
                 Texture2D texture = Texture();
                 if (texture != null)
@@ -658,21 +659,21 @@ namespace ACCESSGRANTED
             /// <summary>Five photos, the subject larger in the middle, each with a pin and a redacted name.</summary>
             private void BuildBoard(Rect zone)
             {
-                float cx = zone.center.x;
-                float cy = zone.center.y;
-                float dx = zone.width * 0.3f;
-                float dy = zone.height * 0.3f;
+                float cx = UMath.Center(zone).x;
+                float cy = UMath.Center(zone).y;
+                float dx = UMath.Width(zone) * 0.3f;
+                float dy = UMath.Height(zone) * 0.3f;
                 // Smaller cards in a smaller zone, so none overlap.
-                float scale = Mathf.Clamp(Mathf.Min(zone.height / 560f, zone.width / 500f), 0.55f, 1.1f);
+                float scale = UMath.Clamp(UMath.Min(UMath.Height(zone) / 560f, UMath.Width(zone) / 500f), 0.55f, 1.1f);
                 float jx = 15f * scale;
                 float jy = 15f * scale;
                 var cards = new[]
                 {
-                    new Vector2(cx, cy),
-                    new Vector2(cx - dx + Range(-jx, jx), cy + dy + Range(-jy, 0f)),
-                    new Vector2(cx + dx + Range(-jx, jx), cy + dy + Range(-jy, 0f)),
-                    new Vector2(cx + dx + Range(-jx, jx), cy - dy + Range(0f, jy)),
-                    new Vector2(cx - dx + Range(-jx, jx), cy - dy + Range(0f, jy)),
+                    new Vector2 { x = cx, y = cy },
+                    new Vector2 { x = cx - dx + Range(-jx, jx), y = cy + dy + Range(-jy, 0f) },
+                    new Vector2 { x = cx + dx + Range(-jx, jx), y = cy + dy + Range(-jy, 0f) },
+                    new Vector2 { x = cx + dx + Range(-jx, jx), y = cy - dy + Range(0f, jy) },
+                    new Vector2 { x = cx - dx + Range(-jx, jx), y = cy - dy + Range(0f, jy) },
                 };
                 Shape board = Draw();
                 _pins = new Vector2[cards.Length];
@@ -690,8 +691,8 @@ namespace ACCESSGRANTED
                     Person(board, c.x, photoY, photo, A(T.Accent, 40));
                     // The name, redacted.
                     float nameY = c.y - h * 0.5f + 11f * k;
-                    board.Line(P(c.x - w * 0.3f, nameY), P(c.x + w * 0.3f, nameY), 7f * k * U, A(new Color32(0, 0, 0, 255), 150));
-                    _pins[i] = new Vector2(c.x, c.y + h * 0.5f - 3f);
+                    board.Line(P(c.x - w * 0.3f, nameY), P(c.x + w * 0.3f, nameY), 7f * k * U, A(new Color32 { r = 0, g = 0, b = 0, a = 255 }, 150));
+                    _pins[i] = new Vector2 { x = c.x, y = c.y + h * 0.5f - 3f };
                     board.Disc(P(_pins[i].x, _pins[i].y), 4f * U, A(T.Warn, 150));
                 }
                 board.Commit();
@@ -729,7 +730,7 @@ namespace ACCESSGRANTED
                             }
                             read += n;
                         }
-                        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+                        var texture = (new Texture2D(2, 2, TextureFormat.RGBA32, true)).KeepLoaded();
                         if (!ImageConversion.LoadImage(texture, bytes, true))
                         {
                             UnityEngine.Object.Destroy(texture);
@@ -760,25 +761,25 @@ namespace ACCESSGRANTED
 
             internal override void Animate(float t)
             {
-                _scan.rectTransform.anchoredPosition = P(_x, _y + Mathf.Sin(t * 0.6f) * _h * 0.46f);
+                _scan.rectTransform.anchoredPosition = P(_x, _y + UMath.Sin(t * 0.6f) * _h * 0.46f);
 
                 // The string runs out link by link over the first 85% of the load; then the subject is circled.
-                int step = Mathf.FloorToInt(Progress * 400f);
+                int step = UMath.FloorToInt(Progress * 400f);
                 if (step == _drawn)
                 {
                     return;
                 }
                 _drawn = step;
-                float strung = Mathf.Clamp01(Progress / 0.85f) * _links.Length;
+                float strung = UMath.Clamp01(Progress / 0.85f) * _links.Length;
                 _strings.Clear();
                 for (int i = 0; i < _links.Length && i < strung; i++)
                 {
                     Vector2 a = _pins[_links[i][0]];
-                    Vector2 b = Vector2.Lerp(a, _pins[_links[i][1]], Mathf.Clamp01(strung - i));
+                    Vector2 b = UMath.Lerp(a, _pins[_links[i][1]], UMath.Clamp01(strung - i));
                     _strings.Line(P(a.x, a.y), P(b.x, b.y), 1.5f * U, A(T.Warn, 90));
                 }
                 _strings.Commit();
-                float ring = Mathf.Clamp01((Progress - 0.85f) / 0.15f);
+                float ring = UMath.Clamp01((Progress - 0.85f) / 0.15f);
                 _ring.Clear();
                 if (ring > 0f)
                 {
@@ -806,8 +807,8 @@ namespace ACCESSGRANTED
                 int left = Area(Lz, 20f);
                 int right = Area(Rz, 20f);
                 int stripEnd = Area(Sz, 14f);
-                _nodes.Add(new Vector2(Lz.center.x, Sz.center.y));
-                _nodes.Add(new Vector2(Rz.center.x, Sz.center.y));
+                _nodes.Add(new Vector2 { x = UMath.Center(Lz).x, y = UMath.Center(Sz).y });
+                _nodes.Add(new Vector2 { x = UMath.Center(Rz).x, y = UMath.Center(Sz).y });
                 Link(stripEnd, Nearest(_nodes[stripEnd], 0, left));
                 Link(stripEnd + 1, Nearest(_nodes[stripEnd + 1], left, right));
                 Link(stripEnd, Nearest(_nodes[stripEnd], right, stripEnd));
@@ -829,7 +830,7 @@ namespace ACCESSGRANTED
                 for (int p = 0; p < Packets; p++)
                 {
                     _packets[p] = Draw();
-                    _packets[p].Disc(Vector2.zero, 3.5f * U, A(T.Accent, 170));
+                    _packets[p].Disc(UMath.Vector2Zero, 3.5f * U, A(T.Accent, 170));
                     _packets[p].Commit();
                     NewTrip(p);
                     _along[p] = Range(0f, 1f);
@@ -839,10 +840,10 @@ namespace ACCESSGRANTED
             /// <summary>Scatters nodes in an area, by its size; returns the index after the last.</summary>
             private int Area(Rect area, float inset)
             {
-                int count = Mathf.Clamp(Mathf.RoundToInt(area.width * area.height / 32000f), 4, 10);
+                int count = UMath.Clamp(UMath.RoundToInt(UMath.Width(area) * UMath.Height(area) / 32000f), 4, 10);
                 for (int i = 0; i < count; i++)
                 {
-                    _nodes.Add(new Vector2(Range(area.xMin + inset, area.xMax - inset), Range(area.yMin + inset, area.yMax - inset)));
+                    _nodes.Add(new Vector2 { x = Range(UMath.XMin(area) + inset, UMath.XMax(area) - inset), y = Range(UMath.YMin(area) + inset, UMath.YMax(area) - inset) });
                 }
                 return _nodes.Count;
             }
@@ -860,7 +861,7 @@ namespace ACCESSGRANTED
                         {
                             continue;
                         }
-                        float d = Vector2.Distance(_nodes[i], _nodes[j]);
+                        float d = UMath.Distance(_nodes[i], _nodes[j]);
                         if (d < da) { db = da; b = a; da = d; a = j; }
                         else if (d < db) { db = d; b = j; }
                     }
@@ -875,7 +876,7 @@ namespace ACCESSGRANTED
                 float distance = float.MaxValue;
                 for (int j = from; j < end; j++)
                 {
-                    float d = Vector2.Distance(to, _nodes[j]);
+                    float d = UMath.Distance(to, _nodes[j]);
                     if (d < distance)
                     {
                         distance = d;
@@ -912,7 +913,7 @@ namespace ACCESSGRANTED
                     {
                         NewTrip(p);
                     }
-                    Vector2 at = Vector2.Lerp(_nodes[_from[p]], _nodes[_to[p]], _along[p]);
+                    Vector2 at = UMath.Lerp(_nodes[_from[p]], _nodes[_to[p]], _along[p]);
                     _packets[p].rectTransform.anchoredPosition = P(at.x, at.y);
                 }
             }
@@ -940,9 +941,9 @@ namespace ACCESSGRANTED
                 // Both charts from the same height, so they sit level. Where there is room they
                 // stop above the strip and the headcount runs along it; where not, they take the
                 // whole zone and there is no headcount.
-                float top = Mathf.Min(Lz.yMax, Rz.yMax);
-                bool headcount = top - Sz.yMax >= 260f;
-                float floor = headcount ? Sz.yMax + 10f : Mathf.Max(Lz.yMin, Rz.yMin);
+                float top = UMath.Min(UMath.YMax(Lz), UMath.YMax(Rz));
+                bool headcount = top - UMath.YMax(Sz) >= 260f;
+                float floor = headcount ? UMath.YMax(Sz) + 10f : UMath.Max(UMath.YMin(Lz), UMath.YMin(Rz));
                 Shape chart = Draw();
                 var levels = new List<Vector4>[4];
                 for (int l = 0; l < levels.Length; l++)
@@ -954,27 +955,27 @@ namespace ACCESSGRANTED
                     Rect zone = Zone(s);
                     float height = top - floor;
                     int depth = height >= 380f ? 4 : 3;
-                    float spacing = zone.width * 0.9f / 4f;
-                    float step = Mathf.Min(112f, (height - 40f) / (depth - 1 + 0.9f));
-                    float w = Mathf.Min(58f, spacing - 12f);
-                    float h = Mathf.Min(w * 1.1f, step - 24f);
-                    float cx = zone.center.x;
+                    float spacing = UMath.Width(zone) * 0.9f / 4f;
+                    float step = UMath.Min(112f, (height - 40f) / (depth - 1 + 0.9f));
+                    float w = UMath.Min(58f, spacing - 12f);
+                    float h = UMath.Min(w * 1.1f, step - 24f);
+                    float cx = UMath.Center(zone).x;
                     float y0 = top - 20f - h * 0.5f;
-                    var head = new Vector4(cx, y0, w, h);
+                    var head = new Vector4 { x = cx, y = y0, z = w, w = h };
                     levels[0].Add(head);
                     for (int m = 0; m < 2; m++)
                     {
-                        var manager = new Vector4(cx + (m == 0 ? -1f : 1f) * spacing, y0 - step, w, h);
+                        var manager = new Vector4 { x = cx + (m == 0 ? -1f : 1f) * spacing, y = y0 - step, z = w, w = h };
                         levels[1].Add(manager);
                         Connect(chart, head, manager);
                         for (int r = 0; r < 2; r++)
                         {
-                            var report = new Vector4(manager.x + (r == 0 ? -0.5f : 0.5f) * spacing, y0 - 2f * step, w, h);
+                            var report = new Vector4 { x = manager.x + (r == 0 ? -0.5f : 0.5f) * spacing, y = y0 - 2f * step, z = w, w = h };
                             levels[2].Add(report);
                             Connect(chart, manager, report);
                             if (depth == 4)
                             {
-                                var junior = new Vector4(report.x, y0 - 3f * step, w, h);
+                                var junior = new Vector4 { x = report.x, y = y0 - 3f * step, z = w, w = h };
                                 levels[3].Add(junior);
                                 Connect(chart, report, junior);
                             }
@@ -988,15 +989,15 @@ namespace ACCESSGRANTED
                         _cards.Add(card);
                         // A vacancy: the outline and a faint silhouette.
                         Outline(chart, card.x, card.y, card.z, card.w, 1.5f, Soft);
-                        float photo = Mathf.Min(card.z - 10f, card.w - 16f);
+                        float photo = UMath.Min(card.z - 10f, card.w - 16f);
                         Person(chart, card.x, PhotoY(card, photo), photo, A(T.Accent, 16));
                     }
                 }
 
                 // The headcount: a row of figures along the strip.
                 Rect strip = Sz;
-                _headcount = headcount ? Mathf.Max(0, Mathf.FloorToInt((strip.width - 20f) / IconStep)) : 0;
-                _headcountStart = new Vector2(strip.center.x - (_headcount - 1) * IconStep * 0.5f, strip.center.y);
+                _headcount = headcount ? UMath.Max(0, UMath.FloorToInt((UMath.Width(strip) - 20f) / IconStep)) : 0;
+                _headcountStart = new Vector2 { x = UMath.Center(strip).x - (_headcount - 1) * IconStep * 0.5f, y = UMath.Center(strip).y };
                 for (int i = 0; i < _headcount; i++)
                 {
                     Person(chart, _headcountStart.x + i * IconStep, _headcountStart.y, Icon, A(T.Accent, 16));
@@ -1021,7 +1022,7 @@ namespace ACCESSGRANTED
 
             internal override void Animate(float t)
             {
-                int count = Mathf.FloorToInt(Progress * _cards.Count);
+                int count = UMath.FloorToInt(Progress * _cards.Count);
                 if (count != _drawn)
                 {
                     _drawn = count;
@@ -1030,7 +1031,7 @@ namespace ACCESSGRANTED
                     {
                         Vector4 card = _cards[i];
                         _filled.RoundedRect(P(card.x, card.y), (card.z - 3f) * U, (card.w - 3f) * U, 2f * U, A(T.Accent, 22));
-                        float photo = Mathf.Min(card.z - 10f, card.w - 16f);
+                        float photo = UMath.Min(card.z - 10f, card.w - 16f);
                         Person(_filled, card.x, PhotoY(card, photo), photo, A(T.Accent, 75));
                         float nameY = card.y - card.w * 0.5f + 6f;
                         _filled.Line(P(card.x - card.z * 0.3f, nameY), P(card.x + card.z * 0.3f, nameY), 3f * U, A(T.Accent, 60));
@@ -1038,7 +1039,7 @@ namespace ACCESSGRANTED
                     _filled.Commit();
                 }
 
-                int hired = Mathf.FloorToInt(Progress * _headcount);
+                int hired = UMath.FloorToInt(Progress * _headcount);
                 if (hired != _hiredDrawn)
                 {
                     _hiredDrawn = hired;
@@ -1072,16 +1073,16 @@ namespace ACCESSGRANTED
                 // Nested, so neither pipe crosses the other: the inner one turns higher up.
                 Rect l = Lz;
                 Rect r = Rz;
-                float leftInner = l.xMax - l.width * 0.3f;
-                float leftOuter = l.xMax - l.width * 0.72f;
-                float rightInner = r.xMin + r.width * 0.3f;
-                float rightOuter = r.xMin + r.width * 0.72f;
-                float leftTop = l.yMax - 30f - Gauge;
-                float rightTop = r.yMax - 30f - Gauge;
-                float innerY = Sz.yMax - 22f;
-                float outerY = Sz.yMin + 22f;
-                AddRun(new[] { new Vector2(leftInner, leftTop), new Vector2(leftInner, innerY), new Vector2(rightInner, innerY), new Vector2(rightInner, rightTop) });
-                AddRun(new[] { new Vector2(leftOuter, leftTop), new Vector2(leftOuter, outerY), new Vector2(rightOuter, outerY), new Vector2(rightOuter, rightTop) });
+                float leftInner = UMath.XMax(l) - UMath.Width(l) * 0.3f;
+                float leftOuter = UMath.XMax(l) - UMath.Width(l) * 0.72f;
+                float rightInner = UMath.XMin(r) + UMath.Width(r) * 0.3f;
+                float rightOuter = UMath.XMin(r) + UMath.Width(r) * 0.72f;
+                float leftTop = UMath.YMax(l) - 30f - Gauge;
+                float rightTop = UMath.YMax(r) - 30f - Gauge;
+                float innerY = UMath.YMax(Sz) - 22f;
+                float outerY = UMath.YMin(Sz) + 22f;
+                AddRun(new[] { new Vector2 { x = leftInner, y = leftTop }, new Vector2 { x = leftInner, y = innerY }, new Vector2 { x = rightInner, y = innerY }, new Vector2 { x = rightInner, y = rightTop } });
+                AddRun(new[] { new Vector2 { x = leftOuter, y = leftTop }, new Vector2 { x = leftOuter, y = outerY }, new Vector2 { x = rightOuter, y = outerY }, new Vector2 { x = rightOuter, y = rightTop } });
 
                 Shape pipes = Draw();
                 foreach (Vector2[] run in _runs)
@@ -1089,18 +1090,18 @@ namespace ACCESSGRANTED
                     for (int i = 0; i < run.Length - 1; i++)
                     {
                         // Each length overlaps the next at the bend: a square elbow fitting.
-                        Vector2 dir = (run[i + 1] - run[i]).normalized;
-                        Vector2 a = run[i] - (i > 0 ? dir * 5f : Vector2.zero);
-                        Vector2 b = run[i + 1] + (i < run.Length - 2 ? dir * 5f : Vector2.zero);
+                        Vector2 dir = UMath.Normalized((UMath.Sub(run[i + 1], run[i])));
+                        Vector2 a = UMath.Sub(run[i], (i > 0 ? UMath.Mul(dir, 5f) : UMath.Vector2Zero));
+                        Vector2 b = UMath.Add(run[i + 1], (i < run.Length - 2 ? UMath.Mul(dir, 5f) : UMath.Vector2Zero));
                         pipes.Line(P(a.x, a.y), P(b.x, b.y), 10f * U, A(T.Accent, 16));
                         Flanges(pipes, run[i], run[i + 1]);
                     }
                     // A valve halfway down each upright, its wheel towards the middle.
-                    Valve(pipes, Vector2.Lerp(run[0], run[1], 0.45f), 1f);
-                    Valve(pipes, Vector2.Lerp(run[3], run[2], 0.45f), -1f);
+                    Valve(pipes, UMath.Lerp(run[0], run[1], 0.45f), 1f);
+                    Valve(pipes, UMath.Lerp(run[3], run[2], 0.45f), -1f);
                     // A gauge on top of each upright.
-                    GaugeAt(run[0] + new Vector2(0f, Gauge));
-                    GaugeAt(run[3] + new Vector2(0f, Gauge));
+                    GaugeAt(UMath.Add(run[0], new Vector2 { x = 0f, y = Gauge }));
+                    GaugeAt(UMath.Add(run[3], new Vector2 { x = 0f, y = Gauge }));
                 }
                 pipes.Commit();
                 _flow = Draw();
@@ -1111,7 +1112,7 @@ namespace ACCESSGRANTED
                 float length = 0f;
                 for (int i = 0; i < run.Length - 1; i++)
                 {
-                    length += Vector2.Distance(run[i], run[i + 1]);
+                    length += UMath.Distance(run[i], run[i + 1]);
                 }
                 _runs.Add(run);
                 _lengths.Add(length);
@@ -1120,14 +1121,14 @@ namespace ACCESSGRANTED
             /// <summary>Flange pairs across the pipe every so often along a straight length.</summary>
             private void Flanges(Shape pipes, Vector2 a, Vector2 b)
             {
-                float length = Vector2.Distance(a, b);
-                Vector2 dir = (b - a) / length;
-                Vector2 across = new Vector2(-dir.y, dir.x) * 9f;
+                float length = UMath.Distance(a, b);
+                Vector2 dir = UMath.Div((UMath.Sub(b, a)), length);
+                Vector2 across = UMath.Mul(new Vector2 { x = -dir.y, y = dir.x }, 9f);
                 for (float d = 70f; d < length - 40f; d += 150f)
                 {
                     for (int k = 0; k < 2; k++)
                     {
-                        Vector2 at = a + dir * (d + k * 5f);
+                        Vector2 at = UMath.Add(a, UMath.Mul(dir, (d + k * 5f)));
                         pipes.Line(P(at.x - across.x, at.y - across.y), P(at.x + across.x, at.y + across.y), 1.5f * U, Soft);
                     }
                 }
@@ -1161,10 +1162,10 @@ namespace ACCESSGRANTED
             {
                 for (int i = 0; i < run.Length - 1; i++)
                 {
-                    float length = Vector2.Distance(run[i], run[i + 1]);
+                    float length = UMath.Distance(run[i], run[i + 1]);
                     if (d <= length)
                     {
-                        return Vector2.Lerp(run[i], run[i + 1], d / length);
+                        return UMath.Lerp(run[i], run[i + 1], d / length);
                     }
                     d -= length;
                 }
@@ -1191,7 +1192,7 @@ namespace ACCESSGRANTED
                 }
                 _flow.Commit();
 
-                int degrees = Mathf.RoundToInt(-120f + 240f * Mathf.Clamp01(Progress * 0.85f + 0.08f * O._alert));
+                int degrees = UMath.RoundToInt(-120f + 240f * UMath.Clamp01(Progress * 0.85f + 0.08f * O._alert));
                 if (degrees == _needleDrawn)
                 {
                     return;
@@ -1201,8 +1202,8 @@ namespace ACCESSGRANTED
                 {
                     Shape needle = _needles[i];
                     needle.Clear();
-                    needle.Line(Vector2.zero, Polar((Gauge - 5f) * U, degrees + (i % 2 == 0 ? 0f : -6f)), 1.5f * U, A(T.Accent, 120));
-                    needle.Disc(Vector2.zero, 2.5f * U, Line);
+                    needle.Line(UMath.Vector2Zero, Polar((Gauge - 5f) * U, degrees + (i % 2 == 0 ? 0f : -6f)), 1.5f * U, A(T.Accent, 120));
+                    needle.Disc(UMath.Vector2Zero, 2.5f * U, Line);
                     needle.Commit();
                 }
             }
@@ -1218,18 +1219,18 @@ namespace ACCESSGRANTED
             protected override void Build()
             {
                 Rect strip = Sz;
-                _tallest = strip.height - 10f;
-                int count = Mathf.FloorToInt(strip.width / 14f);
-                float left = strip.center.x - (count - 1) * 7f;
+                _tallest = UMath.Height(strip) - 10f;
+                int count = UMath.FloorToInt(UMath.Width(strip) / 14f);
+                float left = UMath.Center(strip).x - (count - 1) * 7f;
                 _bars = new Image[count];
                 _seed = new float[count];
                 for (int i = 0; i < count; i++)
                 {
                     Image bar = _bars[i] = MakeImage("Level", R, A(T.Accent, 26));
                     RectTransform rect = bar.rectTransform;
-                    rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                    rect.anchoredPosition = P(left + i * 14f, strip.center.y);
-                    rect.sizeDelta = new Vector2(Mathf.Round(6f * U), 0f);
+                    rect.anchorMin = rect.anchorMax = new Vector2 { x = 0.5f, y = 0.5f };
+                    rect.anchoredPosition = P(left + i * 14f, UMath.Center(strip).y);
+                    rect.sizeDelta = new Vector2 { x = UMath.Round(6f * U), y = 0f };
                     _seed[i] = Range(0f, 10f);
                 }
             }
@@ -1237,12 +1238,12 @@ namespace ACCESSGRANTED
             internal override void Animate(float t)
             {
                 // Speech-like: a slow envelope over quicker syllables, symmetric about the line.
-                float envelope = 0.5f + 0.5f * Mathf.Sin(t * 0.9f);
+                float envelope = 0.5f + 0.5f * UMath.Sin(t * 0.9f);
                 for (int i = 0; i < _bars.Length; i++)
                 {
                     float s = _seed[i];
-                    float level = Mathf.Abs(Mathf.Sin(t * 3.1f + s) * Mathf.Sin(t * 1.7f + i * 0.21f)) * (0.35f + 0.65f * envelope);
-                    _bars[i].rectTransform.sizeDelta = new Vector2(_bars[i].rectTransform.sizeDelta.x, Mathf.Round((6f + level * (_tallest - 6f)) * U));
+                    float level = UMath.Abs(UMath.Sin(t * 3.1f + s) * UMath.Sin(t * 1.7f + i * 0.21f)) * (0.35f + 0.65f * envelope);
+                    _bars[i].rectTransform.sizeDelta = new Vector2 { x = _bars[i].rectTransform.sizeDelta.x, y = UMath.Round((6f + level * (_tallest - 6f)) * U) };
                 }
             }
         }

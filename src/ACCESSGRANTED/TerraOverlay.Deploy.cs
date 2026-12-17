@@ -75,7 +75,7 @@ namespace ACCESSGRANTED
             o._deployTopRight = DeployHeader(raidSettings);
             o.StartLoading(null);
             DeployScene.Cover(screen, AccessGrantedPlugin.LoadFps.Value);
-            AccessGrantedPlugin.Log.LogInfo("Raid load: the terminal is showing it.");
+            AccessGrantedPlugin.Logger.LogInfo("Raid load: the terminal is showing it.");
         }
 
         /// <summary>The final countdown showed, <paramref name="seconds"/> before the raid starts.</summary>
@@ -83,7 +83,7 @@ namespace ACCESSGRANTED
         {
             if (_instance != null && _instance._phase == Phase.Loading && _instance.Deploying && !_instance._previewing)
             {
-                _instance._countdownEnds = Time.unscaledTime + Mathf.Max(0f, seconds);
+                _instance._countdownEnds = Time.unscaledTime + UMath.Max(0f, seconds);
                 CanCancel = false;
             }
         }
@@ -109,7 +109,7 @@ namespace ACCESSGRANTED
             {
                 return;
             }
-            AccessGrantedPlugin.Log.LogInfo($"Terminal stepping aside: {why}.");
+            AccessGrantedPlugin.Logger.LogInfo($"Terminal stepping aside: {why}.");
             StartupTracker.AbortRun(why);
             o.Hide();
         }
@@ -123,14 +123,14 @@ namespace ACCESSGRANTED
             {
                 return;
             }
-            AccessGrantedPlugin.Log.LogInfo("Raid load: Esc pressed, asking the game to cancel.");
+            AccessGrantedPlugin.Logger.LogInfo("Raid load: Esc pressed, asking the game to cancel.");
             try
             {
-                o._deployScreen.AbortMatching();
+                _ = o._deployScreen.TryAbortMatching();
             }
             catch (System.Exception e)
             {
-                AccessGrantedPlugin.Log.LogWarning("Raid load: the game would not cancel: " + e.Message);
+                AccessGrantedPlugin.Logger.LogWarning("Raid load: the game would not cancel: " + e.Message);
             }
         }
 
@@ -152,7 +152,7 @@ namespace ACCESSGRANTED
             }
             catch (System.Exception e)
             {
-                AccessGrantedPlugin.Log.LogDebug("Raid load: no destination: " + e.Message);
+                AccessGrantedPlugin.Logger.LogDebug("Raid load: no destination: " + e.Message);
             }
             return (where ?? "--") + "|" + (scav ? "SCAV" : "PMC");
         }
@@ -203,7 +203,7 @@ namespace ACCESSGRANTED
         {
             if (current == (int)StepId.DeployCountdown)
             {
-                float left = Mathf.Max(0f, StartupTracker.ExpectedSeconds(current) - StartupTracker.StepElapsed);
+                float left = UMath.Max(0f, StartupTracker.ExpectedSeconds(current) - StartupTracker.StepElapsed);
                 return $"T-<mspace=0.62em>{left:0.0}</mspace>s";
             }
             return $"<mspace=0.62em>{tenths / 10f:0.0}</mspace>s";
@@ -251,7 +251,7 @@ namespace ACCESSGRANTED
             }
             if (_countdownEnds >= 0f && realTime > _countdownEnds + RaidStartGrace)
             {
-                AccessGrantedPlugin.Log.LogWarning("Raid load: the countdown ended but the raid never said it started; stepping aside.");
+                AccessGrantedPlugin.Logger.LogWarning("Raid load: the countdown ended but the raid never said it started; stepping aside.");
                 Grant(realTime);
             }
         }

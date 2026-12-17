@@ -1,4 +1,6 @@
 using BepInEx;
+using SPTushonka.Reflection.Il2Cpp;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -21,15 +23,21 @@ namespace ACCESSGRANTED
     /// loads too.
     /// </summary>
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public class AccessGrantedPlugin : BaseUnityPlugin
+    public class AccessGrantedPlugin : BasePlugin
     {
+        /// <summary>Set when the plugin could not start: its runner then does nothing.</summary>
+        internal static bool Disabled;
+
+        /// <summary>The loaded plugin, for its runner to call into.</summary>
+        internal static AccessGrantedPlugin Instance;
+
         public const string PluginGuid = "com.mybutthasarash.accessgranted";
         public const string PluginName = "ACCESS GRANTED";
 
         /// <summary>Must match the csproj's Version. Two places, and they have to agree.</summary>
-        public const string PluginVersion = "1.2.0";
+        public const string PluginVersion = "2.0.0";
 
-        internal static ManualLogSource Log;
+        internal static ManualLogSource Logger;
 
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<ThemeChoice> Theme;
@@ -51,7 +59,7 @@ namespace ACCESSGRANTED
         private const string DeployScreenGuid = "com.mybutthasarash.deployscreen";
         private const string ClassifiedGuid = "com.mybutthasarash.classified";
 
-        private void Update()
+        internal void PluginUpdate()
         {
             if (PreviewKey.Value.IsDown())
             {
@@ -75,7 +83,7 @@ namespace ACCESSGRANTED
             {
                 return false;
             }
-            if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey(DeployScreenGuid))
+            if (BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.ContainsKey(DeployScreenGuid))
             {
                 switch (WithDeployScreen.Value)
                 {
@@ -84,7 +92,7 @@ namespace ACCESSGRANTED
                     case DeployScreenMode.TakeTurns:
                         if (StartupTracker.Deploys % 2 == 0)
                         {
-                            Log.LogInfo("Deploy Screen Overhaul is installed: this raid load is its turn.");
+                            Logger.LogInfo("Deploy Screen Overhaul is installed: this raid load is its turn.");
                             return false;
                         }
                         break;
@@ -92,7 +100,7 @@ namespace ACCESSGRANTED
             }
             if (ClassifiedShowsThisSession("Show While Loading Raids"))
             {
-                Log.LogInfo("CLASSIFIED showed this launch: its terminal shows the raid loads too.");
+                Logger.LogInfo("CLASSIFIED showed this launch: its terminal shows the raid loads too.");
                 return false;
             }
             return true;
@@ -111,7 +119,7 @@ namespace ACCESSGRANTED
             }
             if (ClassifiedShowsThisSession("Show After Raids"))
             {
-                Log.LogInfo("CLASSIFIED showed this launch: its terminal shows the way back from the raid too.");
+                Logger.LogInfo("CLASSIFIED showed this launch: its terminal shows the way back from the raid too.");
                 return false;
             }
             return true;
@@ -126,11 +134,12 @@ namespace ACCESSGRANTED
         {
             try
             {
-                if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(ClassifiedGuid, out PluginInfo info) || info.Instance == null)
+                if (!BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.TryGetValue(ClassifiedGuid, out PluginInfo info)
+                    || !(info.Instance is BepInEx.Unity.IL2CPP.BasePlugin classified))
                 {
                     return false;
                 }
-                ConfigFile config = info.Instance.Config;
+                ConfigFile config = classified.Config;
                 if (!config.TryGetEntry(new ConfigDefinition("General", "Enabled"), out ConfigEntry<bool> enabled) || !enabled.Value
                     || !config.TryGetEntry(new ConfigDefinition("Raid Loading", setting), out ConfigEntry<bool> shows) || !shows.Value)
                 {
@@ -141,7 +150,7 @@ namespace ACCESSGRANTED
             }
             catch (System.Exception e)
             {
-                Log.LogDebug("Could not read CLASSIFIED's raid setting: " + e.Message);
+                Logger.LogDebug("Could not read CLASSIFIED's raid setting: " + e.Message);
                 return false;
             }
         }
@@ -149,9 +158,14 @@ namespace ACCESSGRANTED
         /// <summary>The plugin's GUID while it was called Startup Progress.</summary>
         private const string OldGuid = "com.mybutthasarash.startupprogress";
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Logger = Log;
+
+            // IL2CPP: BasePlugin is not a MonoBehaviour, so Unity callbacks run on an injected component.
+            Il2CppInjection.RegisterAll(typeof(AccessGrantedPlugin).Assembly, Log);
+            Instance = this;
+            AddComponent<AccessGrantedPluginRunner>();
             CarryOverOldFiles();
 
             Enabled = Config.Bind("General", "Enabled", true,
@@ -195,10 +209,10 @@ namespace ACCESSGRANTED
                 + "the same department you signed in to, from the raid unloading to the menu.");
 
             StartupTracker.LoadTimings();
-            Patches.Apply(new Harmony(PluginGuid));
+            Patches.Apply();
 
             // If the splash woke before this plugin loaded, its Awake patch never ran.
-            var splash = FindObjectOfType<EFT.UI.SplashScreenPanel>();
+            var splash = UnityEngine.Object.FindObjectOfType<EFT.UI.SplashScreenPanel>();
             if (splash != null)
             {
                 Patches.SplashAwake(splash);
@@ -226,20 +240,32 @@ namespace ACCESSGRANTED
                 {
                     System.IO.File.Copy(oldConfig, Config.ConfigFilePath);
                     Config.Reload();
-                    Log.LogInfo("Carried over the settings from Startup Progress.");
+                    Logger.LogInfo("Carried over the settings from Startup Progress.");
                 }
                 string oldTimings = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, OldGuid + ".timings.txt");
                 string timings = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, PluginGuid + ".timings.txt");
                 if (!System.IO.File.Exists(timings) && System.IO.File.Exists(oldTimings))
                 {
                     System.IO.File.Copy(oldTimings, timings);
-                    Log.LogInfo("Carried over the launch timings from Startup Progress.");
+                    Logger.LogInfo("Carried over the launch timings from Startup Progress.");
                 }
             }
             catch (System.Exception e)
             {
-                Log.LogWarning("Could not carry over Startup Progress's settings or timings: " + e.Message);
+                Logger.LogWarning("Could not carry over Startup Progress's settings or timings: " + e.Message);
             }
+        }
+    }
+
+    /// <summary>Runs the plugin's Unity callbacks (BasePlugin itself is not a MonoBehaviour on IL2CPP).</summary>
+    public class AccessGrantedPluginRunner : UnityEngine.MonoBehaviour
+    {
+        public AccessGrantedPluginRunner(System.IntPtr pointer) : base(pointer) { }
+
+        private void Update()
+        {
+            if (AccessGrantedPlugin.Disabled || AccessGrantedPlugin.Instance == null) return;
+            AccessGrantedPlugin.Instance.PluginUpdate();
         }
     }
 }

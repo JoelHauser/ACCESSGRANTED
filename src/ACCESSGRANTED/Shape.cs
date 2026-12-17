@@ -15,6 +15,8 @@ namespace ACCESSGRANTED
     /// </summary>
     internal class Shape : MaskableGraphic
     {
+        public Shape(System.IntPtr pointer) : base(pointer) { }
+
         private readonly List<UIVertex> _vertices = new List<UIVertex>();
         private readonly List<int> _indices = new List<int>();
 
@@ -29,13 +31,13 @@ namespace ACCESSGRANTED
 
         internal static Shape Create(string name, Transform parent)
         {
-            var go = new GameObject(name, typeof(RectTransform));
+            var go = Il2CppCompat.NewRect(name);
             go.transform.SetParent(parent, false);
             var shape = go.AddComponent<Shape>();
             shape.raycastTarget = false;
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = Vector2.zero;
+            var rect = go.transform.Cast<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2 { x = 0.5f, y = 0.5f };
+            rect.sizeDelta = UMath.Vector2Zero;
             return shape;
         }
 
@@ -57,10 +59,10 @@ namespace ACCESSGRANTED
             for (int i = 0; i < _vertices.Count; i++)
             {
                 Vector3 p = _vertices[i].position;
-                x = Mathf.Max(x, Mathf.Abs(p.x));
-                y = Mathf.Max(y, Mathf.Abs(p.y));
+                x = UMath.Max(x, UMath.Abs(p.x));
+                y = UMath.Max(y, UMath.Abs(p.y));
             }
-            rectTransform.sizeDelta = new Vector2(x * 2f, y * 2f);
+            rectTransform.sizeDelta = new Vector2 { x = x * 2f, y = y * 2f };
             SetVerticesDirty();
         }
 
@@ -88,11 +90,11 @@ namespace ACCESSGRANTED
                 Vector2 previous = points[(i + n - 1) % n];
                 Vector2 here = points[i];
                 Vector2 next = points[(i + 1) % n];
-                Vector2 n0 = EdgeNormal(previous, here) * outward;
-                Vector2 n1 = EdgeNormal(here, next) * outward;
-                Vector2 mitre = (n0 + n1).normalized;
-                float length = Feather / Mathf.Max(Vector2.Dot(mitre, n1), 0.25f);
-                outer[i] = here + mitre * length;
+                Vector2 n0 = UMath.Mul(EdgeNormal(previous, here), outward);
+                Vector2 n1 = UMath.Mul(EdgeNormal(here, next), outward);
+                Vector2 mitre = UMath.Normalized((UMath.Add(n0, n1)));
+                float length = Feather / UMath.Max(UMath.Dot(mitre, n1), 0.25f);
+                outer[i] = UMath.Add(here, UMath.Mul(mitre, length));
             }
 
             Color32 clear = Clear(color);
@@ -135,10 +137,10 @@ namespace ACCESSGRANTED
             float hw = width * 0.5f;
             float hh = height * 0.5f;
             var points = new List<Vector2>(40);
-            Corner(points, centre + new Vector2(-hw + tl, hh - tl), tl, 90f, 180f);
-            Corner(points, centre + new Vector2(-hw + bl, -hh + bl), bl, 180f, 270f);
-            Corner(points, centre + new Vector2(hw - br, -hh + br), br, 270f, 360f);
-            Corner(points, centre + new Vector2(hw - tr, hh - tr), tr, 0f, 90f);
+            Corner(points, UMath.Add(centre, new Vector2 { x = -hw + tl, y = hh - tl }), tl, 90f, 180f);
+            Corner(points, UMath.Add(centre, new Vector2 { x = -hw + bl, y = -hh + bl }), bl, 180f, 270f);
+            Corner(points, UMath.Add(centre, new Vector2 { x = hw - br, y = -hh + br }), br, 270f, 360f);
+            Corner(points, UMath.Add(centre, new Vector2 { x = hw - tr, y = hh - tr }), tr, 0f, 90f);
             Polygon(points.ToArray(), color);
         }
 
@@ -155,31 +157,31 @@ namespace ACCESSGRANTED
             }
             for (int i = 0; i <= 6; i++)
             {
-                float a = Mathf.Lerp(from, to, i / 6f) * Mathf.Deg2Rad;
-                points.Add(centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius);
+                float a = UMath.Lerp(from, to, i / 6f) * Mathf.Deg2Rad;
+                points.Add(UMath.Add(centre, UMath.Mul(new Vector2 { x = UMath.Cos(a), y = UMath.Sin(a) }, radius)));
             }
         }
 
         /// <summary>A filled circle.</summary>
         internal void Disc(Vector2 centre, float radius, Color32 color)
         {
-            int n = Mathf.Clamp(Mathf.CeilToInt(radius * 1.5f), 10, 40);
+            int n = UMath.Clamp(UMath.CeilToInt(radius * 1.5f), 10, 40);
             var points = new Vector2[n];
             for (int i = 0; i < n; i++)
             {
                 float a = i * Mathf.PI * 2f / n;
-                points[i] = centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+                points[i] = UMath.Add(centre, UMath.Mul(new Vector2 { x = UMath.Cos(a), y = UMath.Sin(a) }, radius));
             }
             Polygon(points, color);
         }
 
         internal void Line(Vector2 a, Vector2 b, float width, Color32 color)
         {
-            Vector2 side = new Vector2(-(b - a).y, (b - a).x).normalized * (width * 0.5f);
-            Quad4[0] = a - side;
-            Quad4[1] = a + side;
-            Quad4[2] = b + side;
-            Quad4[3] = b - side;
+            Vector2 side = UMath.Mul(UMath.Normalized(new Vector2 { x = -(UMath.Sub(b, a)).y, y = (UMath.Sub(b, a)).x }), (width * 0.5f));
+            Quad4[0] = UMath.Sub(a, side);
+            Quad4[1] = UMath.Add(a, side);
+            Quad4[2] = UMath.Add(b, side);
+            Quad4[3] = UMath.Sub(b, side);
             Polygon(Quad4, color);
         }
 
@@ -191,7 +193,7 @@ namespace ACCESSGRANTED
                 return;
             }
             bool closed = sweepDegrees >= 359.99f;
-            int steps = Mathf.Max(2, Mathf.CeilToInt(sweepDegrees / 3f));
+            int steps = UMath.Max(2, UMath.CeilToInt(sweepDegrees / 3f));
             float inner = radius - thickness * 0.5f;
             float outer = radius + thickness * 0.5f;
             Color32 clear = Clear(color);
@@ -201,10 +203,10 @@ namespace ACCESSGRANTED
             for (int i = 0; i <= steps; i++)
             {
                 Vector2 d = Direction(startDegrees + sweepDegrees * i / steps);
-                Add(d * (inner - Feather), clear);
-                Add(d * inner, color);
-                Add(d * outer, color);
-                Add(d * (outer + Feather), clear);
+                Add(UMath.Mul(d, (inner - Feather)), clear);
+                Add(UMath.Mul(d, inner), color);
+                Add(UMath.Mul(d, outer), color);
+                Add(UMath.Mul(d, (outer + Feather)), clear);
             }
             for (int i = 0; i < steps; i++)
             {
@@ -232,19 +234,19 @@ namespace ACCESSGRANTED
         internal void ArcGradient(float radius, float startDegrees, float sweepDegrees,
             float startThickness, float endThickness, Color32 startColor, Color32 endColor)
         {
-            int steps = Mathf.Max(2, Mathf.CeilToInt(Mathf.Abs(sweepDegrees) / 1.5f));
+            int steps = UMath.Max(2, UMath.CeilToInt(UMath.Abs(sweepDegrees) / 1.5f));
             int start = _vertices.Count;
             for (int i = 0; i <= steps; i++)
             {
                 float f = i / (float)steps;
                 Vector2 d = Direction(startDegrees + sweepDegrees * f);
-                float half = Mathf.Lerp(startThickness, endThickness, f) * 0.5f;
-                Color32 color = Color32.Lerp(startColor, endColor, f);
+                float half = UMath.Lerp(startThickness, endThickness, f) * 0.5f;
+                Color32 color = UMath.Lerp(startColor, endColor, f);
                 Color32 clear = Clear(color);
-                Add(d * (radius - half - Feather), clear);
-                Add(d * (radius - half), color);
-                Add(d * (radius + half), color);
-                Add(d * (radius + half + Feather), clear);
+                Add(UMath.Mul(d, (radius - half - Feather)), clear);
+                Add(UMath.Mul(d, (radius - half)), color);
+                Add(UMath.Mul(d, (radius + half)), color);
+                Add(UMath.Mul(d, (radius + half + Feather)), clear);
             }
             for (int i = 0; i < steps; i++)
             {
@@ -261,35 +263,35 @@ namespace ACCESSGRANTED
         private void Cap(float degrees, float inner, float outer, float sign, Color32 color)
         {
             Vector2 d = Direction(degrees);
-            Vector2 tangent = new Vector2(d.y, -d.x) * (sign * Feather);
+            Vector2 tangent = UMath.Mul(new Vector2 { x = d.y, y = -d.x }, (sign * Feather));
             Color32 clear = Clear(color);
             int start = _vertices.Count;
-            Add(d * inner, color);
-            Add(d * outer, color);
-            Add(d * outer + tangent, clear);
-            Add(d * inner + tangent, clear);
+            Add(UMath.Mul(d, inner), color);
+            Add(UMath.Mul(d, outer), color);
+            Add(UMath.Add(UMath.Mul(d, outer), tangent), clear);
+            Add(UMath.Add(UMath.Mul(d, inner), tangent), clear);
             Index(start, start + 1, start + 2);
             Index(start, start + 2, start + 3);
         }
 
         private static Vector2 EdgeNormal(Vector2 a, Vector2 b)
         {
-            Vector2 e = (b - a).normalized;
-            return new Vector2(e.y, -e.x);
+            Vector2 e = UMath.Normalized((UMath.Sub(b, a)));
+            return new Vector2 { x = e.y, y = -e.x };
         }
 
         private static Vector2 Direction(float degrees)
         {
             float radians = degrees * Mathf.Deg2Rad;
-            return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
+            return new Vector2 { x = UMath.Sin(radians), y = UMath.Cos(radians) };
         }
 
-        private static Color32 Clear(Color32 color) => new Color32(color.r, color.g, color.b, 0);
+        private static Color32 Clear(Color32 color) => new Color32 { r = color.r, g = color.g, b = color.b, a = 0 };
 
         private void Add(Vector2 position, Color32 color)
         {
             UIVertex vertex = UIVertex.simpleVert;
-            vertex.position = position;
+            vertex.position = UMath.ToVector3(position);
             vertex.color = color;
             _vertices.Add(vertex);
         }
@@ -301,16 +303,68 @@ namespace ACCESSGRANTED
             _indices.Add(c);
         }
 
-        protected override void OnPopulateMesh(VertexHelper vh)
+        // SPT 5 (IL2CPP): no OnPopulateMesh override. Graphic has two virtual OnPopulateMesh overloads
+        // (VertexHelper, and the obsolete Mesh one the legacy path calls); an injected override can end up
+        // in the wrong slot, and the exception from VertexHelper.Clear() on a Mesh crossed back into native
+        // code and killed the game (CoreCLR ExecutionEngineException). The mesh is built here instead and
+        // handed to the CanvasRenderer, the way Hologram does it.
+        private Mesh _shapeMesh;
+        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3> _shapePositions;
+        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32> _shapeColors;
+        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector4> _shapeUvs;
+        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> _shapeIndices;
+        private static bool _shapeFailed;
+
+        public override void UpdateGeometry()
         {
-            vh.Clear();
-            for (int i = 0; i < _vertices.Count; i++)
+            // Called from native UI code: nothing may escape it.
+            try
             {
-                vh.AddVert(_vertices[i]);
+                if (_shapeMesh == null)
+                {
+                    _shapeMesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
+                    _shapeMesh.MarkDynamic();
+                }
+                int count = _vertices.Count;
+                if (_shapePositions == null || _shapePositions.Length < count)
+                {
+                    int size = System.Math.Max(4, count);
+                    _shapePositions = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(size);
+                    _shapeColors = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(size);
+                    _shapeUvs = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector4>(size);
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    UIVertex v = _vertices[i];
+                    _shapePositions[i] = v.position;
+                    _shapeColors[i] = v.color;
+                    _shapeUvs[i] = v.uv0;
+                }
+                if (_shapeIndices == null || _shapeIndices.Length < _indices.Count)
+                {
+                    _shapeIndices = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>(System.Math.Max(3, _indices.Count));
+                }
+                for (int i = 0; i < _indices.Count; i++)
+                {
+                    _shapeIndices[i] = _indices[i];
+                }
+
+                // Property setters, whole buffers: every SetVertices/SetColors array overload ends in an interop wrapper with invalid IL
+                // (InvalidProgramException). Unused tail vertices are never indexed, so nothing extra draws.
+                _shapeMesh.Clear();
+                _shapeMesh.vertices = _shapePositions;
+                _shapeMesh.colors32 = _shapeColors;
+                _shapeMesh.SetUVs(0, _shapeUvs);
+                _shapeMesh.SetTriangles(_shapeIndices, 0, _indices.Count, 0, false, 0);
+                canvasRenderer.SetMesh(_shapeMesh);
             }
-            for (int i = 0; i < _indices.Count; i += 3)
+            catch (System.Exception e)
             {
-                vh.AddTriangle(_indices[i], _indices[i + 1], _indices[i + 2]);
+                if (!_shapeFailed)
+                {
+                    _shapeFailed = true;
+                    AccessGrantedPlugin.Logger.LogError("Shape mesh failed (logged once): " + e);
+                }
             }
         }
     }
