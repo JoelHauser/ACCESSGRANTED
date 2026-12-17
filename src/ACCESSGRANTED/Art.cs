@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 
 namespace ACCESSGRANTED
@@ -30,8 +31,8 @@ namespace ACCESSGRANTED
                 const int Size = 256;
                 System.Func<int, int, float> alpha = (x, y) =>
                 {
-                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(128f, 128f)) / 128f;
-                    float a = Mathf.Clamp01(1f - d);
+                    float d = UMath.Distance(new Vector2 { x = x + 0.5f, y = y + 0.5f }, new Vector2 { x = 128f, y = 128f }) / 128f;
+                    float a = UMath.Clamp01(1f - d);
                     return a * a;
                 };
                 if (!SystemInfo.SupportsTextureFormat(TextureFormat.RGBAHalf))
@@ -43,15 +44,15 @@ namespace ACCESSGRANTED
                 {
                     for (int x = 0; x < Size; x++)
                     {
-                        pixels[y * Size + x] = new Color(1f, 1f, 1f, alpha(x, y));
+                        pixels[y * Size + x] = new Color { r = 1f, g = 1f, b = 1f, a = alpha(x, y) };
                     }
                 }
-                _radial = new Texture2D(Size, Size, TextureFormat.RGBAHalf, false)
+                _radial = (new Texture2D(Size, Size, TextureFormat.RGBAHalf, false)
                 {
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear,
                     hideFlags = HideFlags.DontUnloadUnusedAsset
-                };
+                }).KeepLoaded();
                 _radial.SetPixels(pixels);
                 _radial.Apply(false, true);
                 return _radial;
@@ -72,7 +73,7 @@ namespace ACCESSGRANTED
         /// <summary>A vertical streak, clear at both ends.</summary>
         internal static Texture2D Band => _band ?? (_band = Make(1, 128, TextureWrapMode.Clamp, FilterMode.Bilinear, (x, y) =>
         {
-            float s = Mathf.Sin(Mathf.PI * (y + 0.5f) / 128f);
+            float s = UMath.Sin(Mathf.PI * (y + 0.5f) / 128f);
             return s * s;
         }));
 
@@ -98,11 +99,11 @@ namespace ACCESSGRANTED
             float[] cy = { 0f, 0f, 26f, 26f, 13f };
             for (int i = 0; i < cx.Length; i++)
             {
-                float dx = Mathf.Abs(px - cx[i]);
-                float dy = Mathf.Abs(py - cy[i]);
-                nearest = Mathf.Min(nearest, Mathf.Max(dy, dx * 0.866f + dy * 0.5f));
+                float dx = UMath.Abs(px - cx[i]);
+                float dy = UMath.Abs(py - cy[i]);
+                nearest = UMath.Min(nearest, UMath.Max(dy, dx * 0.866f + dy * 0.5f));
             }
-            return Mathf.Clamp01(1.2f - Mathf.Abs(13f - nearest));
+            return UMath.Clamp01(1.2f - UMath.Abs(13f - nearest));
         }));
 
         /// <summary>A thin diagonal line every 16 pixels.</summary>
@@ -124,19 +125,19 @@ namespace ACCESSGRANTED
 
         private static Texture2D Make(int width, int height, TextureWrapMode wrap, FilterMode filter, System.Func<int, int, float> alpha)
         {
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            var texture = (new Texture2D(width, height, TextureFormat.RGBA32, false)
             {
                 wrapMode = wrap,
                 filterMode = filter,
                 // EFT unloads unused assets between scenes; these are only held by a static field.
                 hideFlags = HideFlags.DontUnloadUnusedAsset
-            };
+            }).KeepLoaded();
             var pixels = new Color32[width * height];
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
-                    pixels[y * width + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha(x, y)) * 255f));
+                    pixels[y * width + x] = new Color32 { r = 255, g = 255, b = 255, a = (byte)UMath.RoundToInt(UMath.Clamp01(alpha(x, y)) * 255f) };
                 }
             }
             texture.SetPixels32(pixels);

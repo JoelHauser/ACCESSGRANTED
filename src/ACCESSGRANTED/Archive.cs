@@ -146,7 +146,7 @@ namespace ACCESSGRANTED
             }
             catch (Exception e)
             {
-                AccessGrantedPlugin.Log.LogWarning($"Could not save {FilePath}: {e.Message}");
+                AccessGrantedPlugin.Logger.LogWarning($"Could not save {FilePath}: {e.Message}");
             }
         }
 
@@ -185,7 +185,7 @@ namespace ACCESSGRANTED
             }
             catch (Exception e)
             {
-                AccessGrantedPlugin.Log.LogWarning($"Could not read {FilePath}: {e.Message}");
+                AccessGrantedPlugin.Logger.LogWarning($"Could not read {FilePath}: {e.Message}");
             }
         }
 

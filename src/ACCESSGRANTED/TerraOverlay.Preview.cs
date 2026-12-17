@@ -123,8 +123,8 @@ namespace ACCESSGRANTED
             _caption.text = $"PREVIEW  //  {(_previewKind == RunKind.Deploy ? "RAID LOAD" : "LAUNCH")}  //  {variant.Theme.Division}  /  {Name(variant.Layout.ToString())} LAYOUT  /  "
                 + $"{Name(variant.Backdrop.ToString())}  /  {Name(variant.Frame.ToString())} FRAME  /  "
                 + $"{Name(variant.Intro.ToString())} INTRO  /  {Name(variant.Bar.ToString())} BAR  /  {Name(variant.Outro.ToString())} ENDING";
-            _caption.color = Accent;
-            _captionHelp.color = Dim;
+            _caption.color = UMath.ToColor(Accent);
+            _captionHelp.color = UMath.ToColor(Dim);
             _caption.gameObject.SetActive(true);
             _captionHelp.gameObject.SetActive(true);
         }

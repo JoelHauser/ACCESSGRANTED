@@ -76,7 +76,7 @@ namespace ACCESSGRANTED
 
             private System.Random _rng;
 
-            protected Vector2 P(float x, float y) => new Vector2(x * U, y * U);
+            protected Vector2 P(float x, float y) => new Vector2 { x = x * U, y = y * U };
 
             protected static Color32 A(Color32 color, byte alpha) => Theme.WithAlpha(color, alpha);
 
@@ -135,8 +135,8 @@ namespace ACCESSGRANTED
                 {
                     float s = Range(3f, 9f) * U;
                     _flakes[i] = MakeRaw("Flake", R, Art.Radial, A(T.Text, (byte)Rng.Next(90, 200)));
-                    _flakes[i].rectTransform.sizeDelta = new Vector2(s, s);
-                    _at[i] = new Vector2(Range(-0.5f, 0.5f) * size.x, Range(-0.5f, 0.5f) * size.y);
+                    _flakes[i].rectTransform.sizeDelta = new Vector2 { x = s, y = s };
+                    _at[i] = new Vector2 { x = Range(-0.5f, 0.5f) * size.x, y = Range(-0.5f, 0.5f) * size.y };
                     _speed[i] = Range(25f, 70f) * U;
                     _phase[i] = Range(0f, 6.28f);
                 }
@@ -148,10 +148,10 @@ namespace ACCESSGRANTED
                 for (int i = 0; i < _flakes.Length; i++)
                 {
                     _at[i].y -= _speed[i] * Dt;
-                    _at[i].x += Mathf.Sin(t * 0.7f + _phase[i]) * 12f * U * Dt;
+                    _at[i].x += UMath.Sin(t * 0.7f + _phase[i]) * 12f * U * Dt;
                     if (_at[i].y < -size.y * 0.5f - 10f)
                     {
-                        _at[i] = new Vector2(Range(-0.5f, 0.5f) * size.x, size.y * 0.5f + 10f);
+                        _at[i] = new Vector2 { x = Range(-0.5f, 0.5f) * size.x, y = size.y * 0.5f + 10f };
                     }
                     _flakes[i].rectTransform.anchoredPosition = _at[i];
                 }
