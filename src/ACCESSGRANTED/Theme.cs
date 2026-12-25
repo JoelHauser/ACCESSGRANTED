@@ -658,6 +658,11 @@ namespace ACCESSGRANTED
 
         internal string Next()
         {
+            string weather = RaidBrief.TakeWeather();
+            if (weather != null)
+            {
+                return ":: " + weather;
+            }
             // TerraGroup watches the whole region: about a third of the chatter is intel. (The
             // unsigned notes are too long for this one line; they arrive as notices instead.)
             int roll = _random.Next(100);
