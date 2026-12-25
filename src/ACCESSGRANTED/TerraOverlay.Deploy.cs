@@ -190,6 +190,7 @@ namespace ACCESSGRANTED
             {
                 _variant.Notices = new[] { _variant.Notices[0] };
             }
+            RaidBrief.Apply(_variant, _random);
         }
 
         /// <summary>The subtitle under the wordmark: the division and what stage the game is at.</summary>

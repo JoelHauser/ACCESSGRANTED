@@ -37,6 +37,10 @@ namespace ACCESSGRANTED
         DeployMatch,
         DeployObjects,
         DeployStart,
+        DeployOperator,
+        DeployLoot,
+        DeployHostiles,
+        DeployFinal,
         DeployCountdown
     }
 
@@ -85,18 +89,22 @@ namespace ACCESSGRANTED
             "Matching",
             "Loading objects",
             "Starting the raid",
+            "Placing your operator",
+            "Loading loot",
+            "Preparing hostiles",
+            "Final checks",
             "Deploying"
         };
 
         /// <summary>
         /// For a first run, in seconds: one real SPT 4.1 launch (the four boot steps are guesses),
         /// and the medians of 165 raid loads on a 12700K. Replaced by this machine's own times
-        /// after one.
+        /// after one (see LoadHistory).
         /// </summary>
         private static readonly float[] DefaultSeconds =
         {
             0.5f, 6f, 1f, 3f, 0.1f, 9f, 0.4f, 0.7f, 0.6f, 0.5f, 2.7f, 0.2f, 1.6f, 1f, 1.5f,
-            0.8f, 1.5f, 17f, 11f, 0.1f, 1.1f, 55f, 9f
+            0.8f, 1.5f, 17f, 11f, 0.1f, 1.1f, 5f, 2f, 20f, 18f, 10f, 9f
         };
 
         /// <summary>
@@ -111,7 +119,7 @@ namespace ACCESSGRANTED
         private static readonly float[] DefaultReturnSeconds =
         {
             0f, 0f, 0f, 0f, 6f, 1f, 0.4f, 0.7f, 0.6f, 0.5f, 2.7f, 0.2f, 1.6f, 1f, 1.5f,
-            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f
         };
 
         /// <summary>The raid load's statuses, as the game sends them to its deploy screen (keys, not translated text).</summary>
@@ -131,10 +139,26 @@ namespace ACCESSGRANTED
         internal static int StepCount => Labels.Length;
 
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
-        private static readonly float[] Expected = (float[])DefaultSeconds.Clone();
 
-        /// <summary>The way back's own step times: the steps it shares with a launch run differently after a raid.</summary>
-        private static readonly float[] ReturnExpected = (float[])DefaultReturnSeconds.Clone();
+        /// <summary>What each step is worth on this run's bar: its usual time, nothing for one the game usually passes over.</summary>
+        private static readonly float[] Share = (float[])DefaultSeconds.Clone();
+
+        /// <summary>How long each step usually takes when it runs.</summary>
+        private static readonly float[] Typical = (float[])DefaultSeconds.Clone();
+
+        /// <summary>Whether this kind of load (for a raid, this map's) has run the step here before.</summary>
+        private static readonly bool[] Known = new bool[Labels.Length];
+
+        /// <summary>Which history this run is weighed against and adds to.</summary>
+        private static string _context = LaunchContext;
+        private const string LaunchContext = "launch";
+        private const string SignInContext = "signin";
+        private const string ReturnContext = "return";
+        private const string DeployContext = "deploy.";
+
+        /// <summary>Every raid load whatever the map: stands in for a map not loaded before.</summary>
+        private const string AnyDeployContext = DeployContext + "any";
+
         private static readonly float[] Took = new float[Labels.Length];
         private static readonly bool[] Skipped = new bool[Labels.Length];
         private static readonly string[] Details = new string[Labels.Length];
@@ -191,9 +215,8 @@ namespace ACCESSGRANTED
         /// <summary>The selected profile's faction, BEAR or USEC; null before the game picks a profile.</summary>
         internal static string Side { get; set; }
 
-        /// <summary>True once a full launch has replaced the guessed step times with real ones.</summary>
-        internal static bool HasBaseline =>
-            (Kind == RunKind.Deploy ? LastDeployTotal : Kind == RunKind.Return ? LastReturnTotal : LastTotal) > 0f || Preview;
+        /// <summary>Whether the running step's usual time is this machine's own, not a guess or another map's.</summary>
+        internal static bool HasBaseline => Preview || (Current >= 0 && Known[Current]);
 
         /// <summary>
         /// A pretend run, started from the main menu to show the terminal: the steps advance on
@@ -210,16 +233,27 @@ namespace ACCESSGRANTED
         private const float PreviewLength = 10f;
         private const StepId PreviewSlowStep = StepId.WeaponBuilds;
 
-        private static float Usual(int step) => Preview ? PreviewExpected[step] : Times[step];
+        private static float Usual(int step) => Preview ? PreviewExpected[step] : Typical[step];
 
-        /// <summary>The step times this run is weighed against.</summary>
-        private static float[] Times => Kind == RunKind.Return ? ReturnExpected : Expected;
+        /// <summary>
+        /// What a step counts for on the bar. One the game usually passes over is worth almost
+        /// nothing until it runs after all; then it is worth its time.
+        /// </summary>
+        private static float Weight(int step)
+        {
+            float share = Preview ? PreviewExpected[step] : Share[step];
+            if (share < 0.05f && step <= Current && !Skipped[step])
+            {
+                share = Usual(step);
+            }
+            return Math.Max(share, 0.05f);
+        }
 
         /// <summary>A step's name in this run: the way back's first step has its own.</summary>
         internal static string Label(int step) =>
             Kind == RunKind.Return && step == (int)StepId.Connect ? LeaveRaidLabel : Labels[step];
 
-        /// <summary>Marks the way back's step times in the timings file.</summary>
+        /// <summary>Marked the way back's step times in the timings file, before the history.</summary>
         private const string ReturnPrefix = "Return.";
 
         private static string TimingsPath =>
@@ -271,12 +305,12 @@ namespace ACCESSGRANTED
             float total = 0f;
             for (int i = FirstStep; i <= LastStep; i++)
             {
-                total += Math.Max(Expected[i], 0.05f);
+                total += Math.Max(Share[i], 0.05f);
             }
             for (int i = 0; i < StepCount; i++)
             {
                 bool inRun = i >= FirstStep && i <= LastStep;
-                PreviewPlan[i] = inRun ? Math.Max(0.25f, Math.Max(Expected[i], 0.05f) * PreviewLength / total) : 0f;
+                PreviewPlan[i] = inRun ? Math.Max(0.25f, Math.Max(Share[i], 0.05f) * PreviewLength / total) : 0f;
                 PreviewExpected[i] = PreviewPlan[i];
             }
             if (kind == RunKind.Deploy)
@@ -286,7 +320,7 @@ namespace ACCESSGRANTED
             }
             // One step overruns, so the slow-step warning shows too.
             int slow = (int)(kind == RunKind.Deploy ? StepId.DeployCache : PreviewSlowStep);
-            PreviewExpected[slow] = Math.Max(Expected[slow] * PreviewLength / total, 0.25f);
+            PreviewExpected[slow] = Math.Max(Typical[slow] * PreviewLength / total, 0.25f);
             PreviewPlan[slow] = PreviewExpected[slow] + Math.Max(1.5f, PreviewExpected[slow] * 0.5f) + 1.2f;
 
             Preview = true;
@@ -295,11 +329,30 @@ namespace ACCESSGRANTED
             return true;
         }
 
-        private static void Range(RunKind kind, int first)
+        /// <param name="map">For a raid load, the map's id: its own loads are what this one is timed against.</param>
+        private static void Range(RunKind kind, int first, string map = null)
         {
             Kind = kind;
             FirstStep = first;
             LastStep = kind == RunKind.Deploy ? (int)StepId.DeployCountdown : (int)StepId.MainMenu;
+            string key = LoadHistory.MapKey(map);
+            _context = kind == RunKind.Deploy ? (key != null ? DeployContext + key : AnyDeployContext)
+                : kind == RunKind.Return ? ReturnContext
+                : first == 0 ? LaunchContext : SignInContext;
+            Weigh(kind == RunKind.Deploy ? AnyDeployContext : kind == RunKind.Launch ? LaunchContext : null,
+                kind == RunKind.Return ? DefaultReturnSeconds : DefaultSeconds);
+        }
+
+        /// <summary>Works out this run's usual times once, as it starts: its own history, else the next nearest, else the guesses.</summary>
+        private static void Weigh(string fallback, float[] guesses)
+        {
+            for (int i = 0; i < StepCount; i++)
+            {
+                string from = LoadHistory.Has(_context, i) ? _context : LoadHistory.Has(fallback, i) ? fallback : null;
+                Share[i] = from != null ? LoadHistory.Share(from, i) : guesses[i];
+                Typical[i] = from != null ? LoadHistory.Typical(from, i, guesses[i]) : guesses[i];
+                Known[i] = LoadHistory.Ran(_context, i);
+            }
         }
 
         /// <summary>
@@ -323,7 +376,8 @@ namespace ACCESSGRANTED
         }
 
         /// <summary>A raid is loading: the deploy screen came up.</summary>
-        internal static void BeginDeploy()
+        /// <param name="map">The map's id. Only ever used to time the load, never shown.</param>
+        internal static void BeginDeploy(string map)
         {
             if (Active)
             {
@@ -334,7 +388,7 @@ namespace ACCESSGRANTED
                 // A raid load beats a preview, and closes any launch run left open.
                 EndRun();
             }
-            Range(RunKind.Deploy, (int)StepId.DeployPrepare);
+            Range(RunKind.Deploy, (int)StepId.DeployPrepare, map);
             Clear(FirstStep);
             Advance(FirstStep);
         }
@@ -356,6 +410,11 @@ namespace ACCESSGRANTED
             {
                 return;
             }
+            if (status.StartsWith(LootStatus, StringComparison.Ordinal))
+            {
+                LootProgress(status, progress);
+                return;
+            }
             if (DeployStatuses.TryGetValue(status, out StepId id))
             {
                 Advance((int)id);
@@ -371,6 +430,36 @@ namespace ACCESSGRANTED
             }
         }
 
+        /// <summary>
+        /// A point inside the raid's own start, which sends the deploy screen nothing: marked by
+        /// what the game does next. Ignored before the map is in, where these calls belong to
+        /// something else.
+        /// </summary>
+        internal static void ReachDeploy(StepId id)
+        {
+            if (Active && !Preview && Kind == RunKind.Deploy && Current >= (int)StepId.DeployMap)
+            {
+                Advance((int)id);
+            }
+        }
+
+        /// <summary>How the game's loot progress reads: "Loading loot... " and a stage.</summary>
+        private const string LootStatus = "Loading loot";
+
+        /// <summary>The raid's loot loading, which the game reports but shows nowhere.</summary>
+        internal static void LootProgress(string status, float? progress)
+        {
+            if (status == null || !status.StartsWith(LootStatus, StringComparison.Ordinal))
+            {
+                return;
+            }
+            ReachDeploy(StepId.DeployLoot);
+            if (progress.HasValue && Active && !Preview && Current == (int)StepId.DeployLoot)
+            {
+                Details[Current] = $"{Math.Round(progress.Value * 100f):0}%";
+            }
+        }
+
         /// <summary>The final countdown screen came up: the last step runs exactly as long as it shows.</summary>
         internal static void ReachCountdown(float seconds)
         {
@@ -379,7 +468,8 @@ namespace ACCESSGRANTED
                 return;
             }
             Advance((int)StepId.DeployCountdown);
-            Expected[(int)StepId.DeployCountdown] = Math.Max(0.5f, seconds);
+            // This run's only: what is kept is how long it really took.
+            Share[(int)StepId.DeployCountdown] = Typical[(int)StepId.DeployCountdown] = Math.Max(0.5f, seconds);
         }
 
         /// <summary>Moves the preview along. True once its last step has run its time.</summary>
@@ -389,9 +479,9 @@ namespace ACCESSGRANTED
             {
                 return false;
             }
-            if (Current == (int)StepId.DeployMap)
+            if (Current == (int)StepId.DeployMap || Current == (int)StepId.DeployLoot)
             {
-                // The game reports how far the map has loaded; so does the pretend one.
+                // The game reports how far the map and its loot have loaded; so does the pretend one.
                 Details[Current] = $"{Math.Min(99f, StepElapsed / Math.Max(PreviewPlan[Current], 0.05f) * 100f):0}%";
             }
             if (StepElapsed < PreviewPlan[Current])
@@ -520,9 +610,11 @@ namespace ACCESSGRANTED
             {
                 for (int i = FirstStep; i <= LastStep; i++)
                 {
-                    if (!Skipped[i])
+                    float seconds = Skipped[i] ? LoadHistory.NotRun : Took[i];
+                    LoadHistory.Add(_context, i, seconds);
+                    if (Kind == RunKind.Deploy && _context != AnyDeployContext)
                     {
-                        Times[i] = Took[i];
+                        LoadHistory.Add(AnyDeployContext, i, seconds);
                     }
                 }
                 if (Kind == RunKind.Deploy)
@@ -556,7 +648,7 @@ namespace ACCESSGRANTED
             float done = 0f;
             for (int i = FirstStep; i <= LastStep; i++)
             {
-                float expected = Math.Max(Usual(i), 0.05f);
+                float expected = Weight(i);
                 total += expected;
                 if (i < Current)
                 {
@@ -629,9 +721,17 @@ namespace ACCESSGRANTED
                 {
                     return;
                 }
+                // What versions before the history kept: the last load's times, one per step.
+                var old = new Dictionary<StepId, float>();
+                var oldReturn = new Dictionary<StepId, float>();
+                LoadHistory.Clear();
                 foreach (string line in File.ReadAllLines(TimingsPath))
                 {
-                    string[] parts = line.Split('=');
+                    string[] parts = line.Split(new[] { '=' }, 2);
+                    if (parts.Length == 2 && LoadHistory.Read(parts[0], parts[1]))
+                    {
+                        continue;
+                    }
                     if (parts.Length != 2
                         || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds))
                     {
@@ -653,7 +753,7 @@ namespace ACCESSGRANTED
                     else if (parts[0].StartsWith(ReturnPrefix, StringComparison.Ordinal)
                              && Enum.TryParse(parts[0].Substring(ReturnPrefix.Length), out StepId returnId))
                     {
-                        ReturnExpected[(int)returnId] = seconds;
+                        oldReturn[returnId] = seconds;
                     }
                     else if (parts[0] == "Launches")
                     {
@@ -665,13 +765,53 @@ namespace ACCESSGRANTED
                     }
                     else if (Enum.TryParse(parts[0], out StepId id))
                     {
-                        Expected[(int)id] = seconds;
+                        old[id] = seconds;
                     }
                 }
+                Carry(old, oldReturn);
             }
             catch (Exception e)
             {
                 AccessGrantedPlugin.Log.LogWarning($"Could not read {TimingsPath}: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Starts the history off with what an earlier version kept, so an update does not go back
+        /// to guessing. Raid loads were not kept by map, so they only stand in for maps not loaded
+        /// since; the one long last step is shared out over the ones it is now.
+        /// </summary>
+        private static void Carry(Dictionary<StepId, float> old, Dictionary<StepId, float> oldReturn)
+        {
+            bool hadLaunch = LoadHistory.Has(LaunchContext);
+            bool hadReturn = LoadHistory.Has(ReturnContext);
+            for (int i = 0; i <= (int)StepId.MainMenu; i++)
+            {
+                if (LastTotal > 0f && !hadLaunch && old.TryGetValue((StepId)i, out float seconds))
+                {
+                    LoadHistory.Add(LaunchContext, i, seconds);
+                }
+                if (LastReturnTotal > 0f && !hadReturn && i >= (int)StepId.Connect && oldReturn.TryGetValue((StepId)i, out seconds))
+                {
+                    LoadHistory.Add(ReturnContext, i, seconds);
+                }
+            }
+            if (LastDeployTotal <= 0f || LoadHistory.Has(AnyDeployContext))
+            {
+                return;
+            }
+            float start = 0f;
+            for (int i = (int)StepId.DeployStart; i <= (int)StepId.DeployFinal; i++)
+            {
+                start += DefaultSeconds[i];
+            }
+            for (int i = (int)StepId.DeployPrepare; i <= (int)StepId.DeployCountdown; i++)
+            {
+                bool shared = i >= (int)StepId.DeployStart && i <= (int)StepId.DeployFinal;
+                if (old.TryGetValue(shared ? StepId.DeployStart : (StepId)i, out float took))
+                {
+                    LoadHistory.Add(AnyDeployContext, i, shared ? took * DefaultSeconds[i] / start : took);
+                }
             }
         }
 
@@ -687,14 +827,7 @@ namespace ACCESSGRANTED
                     "Launches=" + Launches.ToString(CultureInfo.InvariantCulture),
                     "Deploys=" + Deploys.ToString(CultureInfo.InvariantCulture)
                 };
-                for (int i = 0; i < StepCount; i++)
-                {
-                    lines.Add((StepId)i + "=" + Expected[i].ToString("0.000", CultureInfo.InvariantCulture));
-                }
-                for (int i = (int)StepId.Connect; i <= (int)StepId.MainMenu; i++)
-                {
-                    lines.Add(ReturnPrefix + (StepId)i + "=" + ReturnExpected[i].ToString("0.000", CultureInfo.InvariantCulture));
-                }
+                LoadHistory.Write(lines);
                 File.WriteAllLines(TimingsPath, lines);
             }
             catch (Exception e)

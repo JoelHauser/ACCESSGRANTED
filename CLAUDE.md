@@ -30,7 +30,17 @@ While this terminal covers a raid load (`DeployScene.Cover` from `BeginDeploy`, 
 - On Uncover, the canvases always come back. The background and the model come back only if `TimeHasCome`/`FinalCountdown` is still the current screen and the raid has not started: anywhere else the game sets the environment itself.
 - The deploy screen keeps running underneath. The terminal never takes input; Esc calls `AbortMatching` while the game allows cancelling.
 
+## Step times and the raid's own messages (2026-12-25, not run in game yet)
+
+- `LoadHistory.cs`: the last five times per step, kept by context (`launch`, `signin`, `return`, `deploy.<map>`, `deploy.any`), in the timings file as `H.<context>.<step>=a;b;c` (-1 = passed over). A run is weighed by the **median**. A map never loaded uses `deploy.any`, and gets no slow-step warning. `StartupTracker.Carry` brings the old one-value-per-step file over.
+- "Starting the raid" is split by calls the game makes in order: `ClientMetricsEvents.SetPlayerSpawnEvent` (operator), `PlayerCameraController.Create` (loot), `ClientMetricsEvents.SetGamePooled` (hostiles), `InGameMemoryManagement.RunHeapPreAllocation` (final checks). `ReachDeploy` ignores them before the map step; a missing one is only a skipped step.
+- `RaidBrief.cs`: map, time of day, season, tasks on that map, weather. Rules: with **Show Map Name off nothing may name the map or a task**; made-up lines never contradict the raid (`Lore.PickSpot`); no server requests. The game first sets **random test weather**, the real one only after final checks, hence the step guard in `NoteWeather`.
+
 ## Status
 
-- 1.2.0 (DeployScene and the frame-rate setting) went out as a pre-release on 2026-11-23, **before any in-game test**. 1.1.0 is still Latest.
-- To check before promoting it: the log lines from DeployScene; Esc during a load; no menu flash at raid start; a later raid with the terminal off still shows the game's loading screen normally (the canvases came back); load times with a limit against Unlocked.
+- **Leaving off (2026-12-25):** the step times and raid messages above are committed on `main` and installed in `H:\SPT4.1.X`, not run in game, not released. The version is still 1.2.0, so **the log cannot tell this build from the release**: look for "Placing your operator" in a raid load. Bump it before releasing.
+- Checked: builds; the tracker and the briefing offline with a fake clock and copies of real timings files.
+- To check in game (F12 > Raid Loading > Show While Loading Raids on; with both sister mods installed they take turns by launch): the four new raid steps come in order; the second raid on a map runs an even bar; the travel memo fits the raid; the weather line shows before the countdown; the old times carried over.
+
+- 1.2.0 (DeployScene and the frame-rate setting) is Latest since 2026-11-23. It was promoted on the strength of CLASSIFIED 1.3.0's in-game test (identical `DeployScene.cs`); AG itself was not run in-game. `TerraOverlay.Deploy.cs` (Esc, cover hook) is the untested part.
+- Esc during "Loading the area" logs a game-side `InvalidOperationException` from `LoadMapAndData`/`CG_LocalGameMatching` (seen in CLASSIFIED's test). Not ours as far as known; unconfirmed whether the stock Cancel button does the same.

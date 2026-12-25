@@ -199,6 +199,15 @@ namespace ACCESSGRANTED
             DeployHook(harmony, AccessTools.Method(typeof(MatchmakerTimeHasCome), nameof(MatchmakerTimeHasCome.ChangeCancelButtonVisibility)), postfix: nameof(CancelAvailable));
             DeployHook(harmony, AccessTools.Method(typeof(MatchmakerFinalCountdown), nameof(MatchmakerFinalCountdown.Show), new[] { typeof(Profile), typeof(DateTime) }), postfix: nameof(CountdownShown));
             DeployHook(harmony, AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted)), postfix: nameof(RaidStarted));
+
+            // Inside "Starting the raid", which the deploy screen is told nothing about: the points
+            // the game itself passes, in this order. A game that skips one just shows fewer steps.
+            DeployHook(harmony, AccessTools.Method(typeof(EFT.Utilities.ClientMetricsEvents), nameof(EFT.Utilities.ClientMetricsEvents.SetPlayerSpawnEvent)), prefix: nameof(OperatorSpawning));
+            DeployHook(harmony, AccessTools.Method(typeof(EFT.CameraControl.PlayerCameraController), nameof(EFT.CameraControl.PlayerCameraController.Create)), postfix: nameof(OperatorPlaced));
+            DeployHook(harmony, AccessTools.Method(typeof(AbstractGame), nameof(AbstractGame.InvokeMatchingStatusChanged)), prefix: nameof(LootLoading));
+            DeployHook(harmony, AccessTools.Method(typeof(EFT.Utilities.ClientMetricsEvents), nameof(EFT.Utilities.ClientMetricsEvents.SetGamePooled)), prefix: nameof(LootReady));
+            DeployHook(harmony, AccessTools.Method(typeof(InGameMemoryManagement), nameof(InGameMemoryManagement.RunHeapPreAllocation)), prefix: nameof(LastChecks));
+            DeployHook(harmony, AccessTools.Method(typeof(EFT.Weather.WeatherController), nameof(EFT.Weather.WeatherController.SetWeatherNodes)), postfix: nameof(WeatherSet));
         }
 
         private static void DeployHook(Harmony harmony, MethodInfo target, string prefix = null, string postfix = null)
@@ -213,7 +222,7 @@ namespace ACCESSGRANTED
                 postfix: postfix != null ? new HarmonyMethod(typeof(Patches), postfix) : null);
         }
 
-        private static void DeployShown(MatchmakerTimeHasCome __instance, RaidSettings raidSettings)
+        private static void DeployShown(MatchmakerTimeHasCome __instance, IEftSession session, RaidSettings raidSettings)
         {
             try
             {
@@ -224,7 +233,8 @@ namespace ACCESSGRANTED
                     TerraOverlay.StepAsideForRaid("the game went straight on to load a raid (a transit)");
                     return;
                 }
-                StartupTracker.BeginDeploy();
+                StartupTracker.BeginDeploy(raidSettings?.SelectedLocation?.Id);
+                RaidBrief.Read(raidSettings, session);
                 TerraOverlay.BeginDeploy(__instance, raidSettings);
             }
             catch (Exception e)
@@ -263,6 +273,20 @@ namespace ACCESSGRANTED
             StartupTracker.ReachCountdown(seconds);
             TerraOverlay.Countdown(seconds);
         }
+
+        private static void OperatorSpawning() => StartupTracker.ReachDeploy(StepId.DeployOperator);
+
+        /// <summary>The operator is in and has a camera: the loot is next.</summary>
+        private static void OperatorPlaced() => StartupTracker.ReachDeploy(StepId.DeployLoot);
+
+        private static void LootReady() => StartupTracker.ReachDeploy(StepId.DeployHostiles);
+
+        /// <summary>The game tidies its memory once, right before the countdown.</summary>
+        private static void LastChecks() => StartupTracker.ReachDeploy(StepId.DeployFinal);
+
+        private static void LootLoading(string status, float? progress) => StartupTracker.LootProgress(status, progress);
+
+        private static void WeatherSet(EFT.Weather.WeatherController __instance) => RaidBrief.NoteWeather(__instance.WeatherCurve);
 
         private static void RaidStarted()
         {
