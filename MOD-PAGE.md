@@ -72,6 +72,7 @@ In the F12 menu, under **ACCESS GRANTED**:
 
 - **Theme** keeps one department, or leaves it on Random.
 - **Glitches** can be Off, Subtle or Heavy.
+- **Light Effects**: glows, drifting dust and a burst of light. Off for a flat screen.
 - **Raid Loading** switches the terminal on for raid loads (off by default) and for the way back after a raid (on by default), and can show the map's name.
 
 Tick **Advanced settings** for the rest: **Layout, Background, Logo Frame, Intro, Progress Bar, Ending** each pin one part instead of letting the department choose, and **Preview Key** changes the preview's key.

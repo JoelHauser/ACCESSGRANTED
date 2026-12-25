@@ -205,6 +205,7 @@ namespace ACCESSGRANTED
             _content.anchoredPosition = Vector2.zero;
             _content.localScale = Vector3.one;
             _flash.gameObject.SetActive(false);
+            ResetLight();
         }
 
         private static Texture BackdropTexture(BackdropKind kind)
@@ -379,7 +380,7 @@ namespace ACCESSGRANTED
                 AddPiece(_watermark, new Vector2(-r, 0f), new Vector2(0f, r), r * LogoGap, tint, null);
                 AddPiece(_watermark, new Vector2(0f, r), new Vector2(r, 0f), r * LogoGap, tint, null);
                 AddPiece(_watermark, new Vector2(-r, 0f), new Vector2(0f, -r), r * LogoGap, tint, null);
-                AddPiece(_watermark, new Vector2(r, 0f), new Vector2(0f, -r), r * LogoGap, tint, Theme.WithAlpha(Ink, 220));
+                AddPiece(_watermark, new Vector2(r, 0f), new Vector2(0f, -r), r * LogoGap, tint, Lit ? Theme.WithAlpha(Accent, 22) : Theme.WithAlpha(Ink, 220));
                 _watermark.rectTransform.anchoredPosition = tall.center * u;
             }
             _watermark.Commit();

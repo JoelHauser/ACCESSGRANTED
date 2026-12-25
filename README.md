@@ -29,6 +29,7 @@ In the F12 menu (BepInEx Configuration Manager), under **ACCESS GRANTED**:
 | Enabled | Turns the terminal on or off. |
 | Theme | A fixed department, or Random. |
 | Glitches | Off, Subtle or Heavy. |
+| Light Effects | Glows, drifting dust and a burst of light when access is granted. Off for a flat screen. |
 | Show While Loading Raids | Also shows the terminal while a raid loads, in the department you signed in to (off by default). |
 | With Deploy Screen Overhaul | If that mod is installed too: Stand Aside, Take Turns or Always Terminal. |
 | Show Map Name | Names the map, and your tasks there, on the raid-loading terminal. Off gives the map a site code and keeps the messages vague (off by default). |

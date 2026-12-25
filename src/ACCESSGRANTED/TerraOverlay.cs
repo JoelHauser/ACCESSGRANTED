@@ -364,6 +364,7 @@ namespace ACCESSGRANTED
             Stretch(_grid.rectTransform);
             Isolate(_glow);
             Isolate(_grid);
+            BuildMotes(c);
             BuildBackdropExtras(c);
             _corners = Shape.Create("Corners", c);
 
@@ -371,6 +372,7 @@ namespace ACCESSGRANTED
             Isolate(_emblem);
             _emblemGlow = MakeRaw("EmblemGlow", _emblem, Art.Radial, Primary);
             _alertGlow = MakeRaw("AlertGlow", _emblem, Art.Radial, Warn);
+            BuildRingLight();
             _ringTrack = Shape.Create("RingTrack", _emblem);
             _ringProgress = Shape.Create("RingProgress", _emblem);
             for (int i = 0; i < _frameParts.Length; i++)
@@ -381,9 +383,11 @@ namespace ACCESSGRANTED
             {
                 _pieces[i] = Shape.Create("Piece" + i, _emblem);
             }
+            BuildLogoLight();
             _recLabel = MakeText("Rec", _emblem, TextAlignmentOptions.Right, Warn);
             _recLabel.text = "REC";
 
+            BuildWordLight(brand);
             // The RGB split's two copies sit behind the wordmark, hidden until a glitch.
             _wordmarkSplit = MakeText("WordmarkSplit", brand, TextAlignmentOptions.Center, Text);
             _wordmarkGhost = MakeText("WordmarkGhost", brand, TextAlignmentOptions.Center, Text);
@@ -413,6 +417,7 @@ namespace ACCESSGRANTED
                 fill.offsetMin = fill.offsetMax = Vector2.zero;
             }
             BuildSolidBar(r);
+            BuildBarLight(r);
 
             _labelSplit = MakeText("LabelSplit", r, TextAlignmentOptions.Left, Text);
             _labelGhost = MakeText("LabelGhost", r, TextAlignmentOptions.Left, Text);
@@ -432,6 +437,7 @@ namespace ACCESSGRANTED
 
             BuildTicker(c);
             BuildMemo(c);
+            BuildMemoLight();
 
             for (int b = 0; b < TearBands; b++)
             {
@@ -628,6 +634,7 @@ namespace ACCESSGRANTED
             _screen = null;
             _status = null;
             DeployScene.Uncover(_raidStarted);
+            DeployScene.UncoverMenu();
             _deployScreen = null;
             CanCancel = false;
             if (release)
@@ -662,6 +669,7 @@ namespace ACCESSGRANTED
             // Close the run first: the times are how long it took to reach the menu.
             float elapsed = StartupTracker.Elapsed;
             StartupTracker.EndRun();
+            DeployScene.UncoverMenu();
             if (!_previewing && !Deploying && _sessionLook == null)
             {
                 // The terminal the player signed in to: the rest of the session keeps it.
@@ -671,6 +679,7 @@ namespace ACCESSGRANTED
             _ringKick = 0f;
             _phase = Phase.Granted;
             _grantedAt = realTime;
+            _grantedClock = _animClock;
             _fading = false;
             _fadeProgress = 0f;
             _held = 0f;
@@ -744,6 +753,10 @@ namespace ACCESSGRANTED
                 {
                     return;
                 }
+                if (_phase == Phase.Loading && _introClock >= IntroLength && (!Deploying || StartupTracker.Preview))
+                {
+                    DeployScene.CoveredMenu(_screen);
+                }
             }
 
             // A dithered glow finished on its worker thread: swap it in.
@@ -778,6 +791,7 @@ namespace ACCESSGRANTED
             AnimateTicker();
             AnimateMemo(t);
             AnimateSheen(t);
+            AnimateLight(t, _introClock - IntroLength);
             AnimatePanels(t);
 
             UpdateCountdownAlert(t);
@@ -855,6 +869,8 @@ namespace ACCESSGRANTED
             return Mathf.Clamp01(_fadeProgress);
         }
 
+        private bool _launchSettled;
+
         /// <summary>Decides when loading is over, or when to stand aside for the game.</summary>
         private void WatchGame(float realTime)
         {
@@ -863,6 +879,19 @@ namespace ACCESSGRANTED
                 StartupTracker.EndRun();
                 Hide();
                 return;
+            }
+
+            if (!_launchSettled && StartupTracker.Kind == RunKind.Launch && !StartupTracker.Preview)
+            {
+                // The splash can wake before CLASSIFIED has loaded and picked whose launch this
+                // is. By the first frame it has: on its turn, nothing plays under its terminal.
+                _launchSettled = true;
+                if (!AccessGrantedPlugin.ShowThisLaunch())
+                {
+                    StartupTracker.AbortRun("this launch is CLASSIFIED's");
+                    Hide();
+                    return;
+                }
             }
 
             if (StartupTracker.Preview)
@@ -988,6 +1017,7 @@ namespace ACCESSGRANTED
             SetText(_stepCounter, rx - barWidth * 0.25f, barTop + 20f * u, barWidth * 0.5f, 18f * u, 13f * u, 8f);
             SetText(_percent, rx + barWidth * 0.25f, barTop + 20f * u, barWidth * 0.5f, 18f * u, 13f * u, 8f);
             LayoutBar(rx, barWidth, barTop);
+            LayoutLight(rx, barWidth, barTop);
 
             SetText(_currentLabel, rx - barWidth * 0.15f, ry - 136f * u, barWidth * 0.7f, 30f * u, 21f * u, 4f);
             LayoutCountdownAlert(rx, barWidth, ry - 136f * u, u);
@@ -1176,6 +1206,7 @@ namespace ACCESSGRANTED
                 if (!first)
                 {
                     Beat(t);
+                    Pulse(t, 0.35f);
                 }
                 int firstStep = StartupTracker.FirstStep;
                 _stepCounter.text = $"STEP <mspace=0.62em>{current - firstStep + 1:00}</mspace> / {StartupTracker.RunSteps:00}";
