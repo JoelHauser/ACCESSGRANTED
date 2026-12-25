@@ -205,6 +205,7 @@ namespace ACCESSGRANTED
             _content.anchoredPosition = UMath.Vector2Zero;
             _content.localScale = UMath.Vector3One;
             _flash.gameObject.SetActive(false);
+            ResetLight();
         }
 
         private static Texture BackdropTexture(BackdropKind kind)
@@ -379,7 +380,7 @@ namespace ACCESSGRANTED
                 AddPiece(_watermark, new Vector2 { x = -r, y = 0f }, new Vector2 { x = 0f, y = r }, r * LogoGap, tint, null);
                 AddPiece(_watermark, new Vector2 { x = 0f, y = r }, new Vector2 { x = r, y = 0f }, r * LogoGap, tint, null);
                 AddPiece(_watermark, new Vector2 { x = -r, y = 0f }, new Vector2 { x = 0f, y = -r }, r * LogoGap, tint, null);
-                AddPiece(_watermark, new Vector2 { x = r, y = 0f }, new Vector2 { x = 0f, y = -r }, r * LogoGap, tint, Theme.WithAlpha(Ink, 220));
+                AddPiece(_watermark, new Vector2 { x = r, y = 0f }, new Vector2 { x = 0f, y = -r }, r * LogoGap, tint, Lit ? Theme.WithAlpha(Accent, 22) : Theme.WithAlpha(Ink, 220));
                 _watermark.rectTransform.anchoredPosition = UMath.Mul(UMath.Center(tall), u);
             }
             _watermark.Commit();
