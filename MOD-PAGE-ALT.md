@@ -34,7 +34,7 @@
 
 ## What you see
 
-- **The real load.** Fifteen steps, from verifying game files to opening the main menu, each with a live timer and a log of the finished ones. The progress bar is timed against your own previous launches, and a step that runs long is flagged.
+- **The real load.** Twelve steps, from verifying game files to opening the main menu, each with a live timer and a log of the finished ones. The progress bar is timed against your own previous launches, and a step that runs long is flagged.
 - **A different department every launch.** Fourteen of them, shuffled so the same one doesn't come back for several launches. Each has its own colours, logo frame, background, intro, progress bar, ending and wording.
 - **Five layouts**, shuffled the same way.
 - **A background drawing for each department** that moves with the load: Investor Relations' share price climbs, Legal's seal presses in, Facilities' pipework speeds up, Health's heartbeat runs under the readout.
