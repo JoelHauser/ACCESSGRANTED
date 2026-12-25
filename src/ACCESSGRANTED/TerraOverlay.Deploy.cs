@@ -274,6 +274,11 @@ namespace ACCESSGRANTED
                 ShowLabel("> " + _grantText, Dim);
                 SetSegments(Faint);
             }
+            else if (Lit)
+            {
+                // Over the ending: it holds nothing back.
+                GrantLight(_animClock);
+            }
             _fading = true;
             _fadeProgress = 0f;
             DeployScene.Uncover(_raidStarted);

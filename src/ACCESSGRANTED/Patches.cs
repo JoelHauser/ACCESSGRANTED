@@ -100,6 +100,11 @@ namespace ACCESSGRANTED
             {
                 return;
             }
+            // With a run going (the way back from a raid) the screen is this terminal's already.
+            if (!StartupTracker.Active && !AccessGrantedPlugin.ShowThisLaunch())
+            {
+                return;
+            }
             // On a launch the run is already going from the splash; this only picks up the screen.
             StartupTracker.BeginRun(StepId.Connect);
             TerraOverlay.Begin(__instance);
@@ -112,7 +117,7 @@ namespace ACCESSGRANTED
         /// </summary>
         internal static void SplashAwake(SplashScreenPanel __instance)
         {
-            if (!AccessGrantedPlugin.Enabled.Value || __instance == null)
+            if (__instance == null || !AccessGrantedPlugin.ShowThisLaunch())
             {
                 return;
             }
