@@ -6,7 +6,7 @@ Instead of "Loading profile data...", you see what the game is actually doing: e
 
 ## What you get
 
-- **A real loading readout.** Fifteen load steps, from verifying game files to opening the main menu, with live timers and a log of finished steps. A step that runs well past its usual time is flagged.
+- **A real loading readout.** Twelve load steps, from verifying game files to opening the main menu, with live timers and a log of finished steps. A step that runs well past its usual time is flagged.
 - **A different TerraGroup department each launch.** Corporate HQ, Research, Security, Finance, Records, Legal, IT, HR, Health, Facilities, Communications, Logistics, Executive and Internal Affairs, shuffled so the same one does not come back for several launches. Each has its own colours, background, logo frame, intro, progress bar, ending and wording.
 - **Five layouts** (centred, split either way, sidebar, dock), shuffled the same way.
 - **A faint background drawing per department** that follows the load and stays clear of the text: Finance's share price climbs, Legal's seal presses in, Facilities' pipework runs faster, Health's heartbeat runs under the readout, and so on.
@@ -31,7 +31,7 @@ In the F12 menu (BepInEx Configuration Manager), under **ACCESS GRANTED**:
 | Glitches | Off, Subtle or Heavy. |
 | Show While Loading Raids | Also shows the terminal while a raid loads, in the department you signed in to (off by default). |
 | With Deploy Screen Overhaul | If that mod is installed too: Stand Aside, Take Turns or Always Terminal. |
-| Show Map Name | Names the map on the raid-loading terminal instead of a site code. |
+| Show Map Name | Names the map, and your tasks there, on the raid-loading terminal. Off gives the map a site code and keeps the messages vague (off by default). |
 | Show After Raids | Shows the terminal while the game goes back to the main menu after the after-action report (on by default). |
 
 With **Advanced settings** ticked:

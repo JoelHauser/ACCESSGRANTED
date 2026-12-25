@@ -728,7 +728,7 @@ namespace ACCESSGRANTED
         private void PollItems(float t)
         {
             int current = StartupTracker.Current;
-            if (t < _nextItemPoll || (current != (int)StepId.ItemDatabase && current != (int)StepId.IconCache))
+            if (t < _nextItemPoll || (current != (int)StepId.ItemDatabase && current != (int)StepId.GameData))
             {
                 return;
             }

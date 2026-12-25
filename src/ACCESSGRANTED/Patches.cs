@@ -36,21 +36,16 @@ namespace ACCESSGRANTED
             Prefix(AccessTools.Method(typeof(UiPools), nameof(UiPools.Init)), nameof(BuildInterface), t => new BuildInterfacePatch(t).Enable());
             Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.LoadLoginScenes)), nameof(LoginScenes), t => new LoginScenesPatch(t).Enable());
             Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.CreateBackend)), nameof(Connect), t => new ConnectPatch(t).Enable());
-            // SPT 5 / EFT 1.3.5: PrepareGameJob is inlined; PrepareGame is its caller.
-            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.PrepareGame)), nameof(ItemDatabase), t => new ItemDatabasePatch(t).Enable());
-            // ItemIconCreator inherits Init from IconCreatorBase<Item, ItemIcon>.
-            Prefix(AccessTools.Method(typeof(ItemIconCreator).BaseType, nameof(ItemIconCreator.Init)), nameof(IconCache), t => new IconCachePatch(t).Enable());
-            // 1.3.5 fetches the global config and client settings in the menu's first network batch.
-            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.StartMenuFirstBatchNetworkLoad)), nameof(GameSettings), t => new GameSettingsPatch(t).Enable());
-            Prefix(AccessTools.Method(typeof(EftClientBackendSession), nameof(EftClientBackendSession.GetProfiles)), nameof(Profiles), t => new ProfilesPatch(t).Enable());
+            // The steps of 1.3.5's own launch, in the order its log shows them. The items are read
+            // while the character selection loads, and again, with the rest of the game's data, once
+            // a character is picked.
+            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.LoadCharacterSelectionExpansionsSettings)), nameof(ItemDatabase), t => new ItemDatabasePatch(t).Enable());
+            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.PrepareGame)), nameof(GameData), t => new GameDataPatch(t).Enable());
+            Prefix(AccessTools.Method(typeof(TarkovApplication.GlobalsDataLoader), nameof(TarkovApplication.GlobalsDataLoader.Apply)), nameof(GameSettings), t => new GameSettingsPatch(t).Enable());
             // SelectProfile is inlined in 1.3.5; CompleteSelectedProfile finishes the same job.
             Prefix(AccessTools.Method(typeof(DataPrepareOperation), nameof(DataPrepareOperation.CompleteSelectedProfile)), nameof(SelectProfile), t => new SelectProfilePatch(t).Enable());
-            // Handbook, builds and the rest of the menu data come in the second network batch.
-            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.StartMenuSecondBatchNetworkLoad)), nameof(Handbook), t => new HandbookPatch(t).Enable());
-            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.ApplyMenuSecondBatchPrefetchResults)), nameof(WeaponBuilds), t => new WeaponBuildsPatch(t).Enable());
             Prefix(AccessTools.Method(typeof(PlayerVoiceLoader), nameof(PlayerVoiceLoader.LoadVoice)), nameof(Voice), t => new VoicePatch(t).Enable());
-            // LoadLocations is inlined in 1.3.5; the menu scene load is the step before the menu opens.
-            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.EnsureMenuUIReadyAsync)), nameof(World), t => new WorldPatch(t).Enable());
+            Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.StartMenuSecondBatchNetworkLoad)), nameof(MenuData), t => new MenuDataPatch(t).Enable());
             Prefix(AccessTools.Method(typeof(TarkovApplication), nameof(TarkovApplication.MainMenu)), nameof(MainMenu), t => new MainMenuPatch(t).Enable());
 
             // The overlay draws over everything, so any error the game raises during loading
@@ -139,15 +134,10 @@ namespace ACCESSGRANTED
 
         private static void ItemDatabase() => StartupTracker.Reach(StepId.ItemDatabase);
 
-        private static void IconCache(object __instance)
+        private static void GameData()
         {
-            // Init is shared by the clothing and player icon creators; only the first one, the
-            // item icons, marks the step.
-            if ((__instance as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)?.TryCast<ItemIconCreator>() != null)
-            {
-                NoteItemCount();
-                StartupTracker.Reach(StepId.IconCache);
-            }
+            NoteItemCount();
+            StartupTracker.Reach(StepId.GameData);
         }
 
         private static void GameSettings()
@@ -155,8 +145,6 @@ namespace ACCESSGRANTED
             NoteItemCount();
             StartupTracker.Reach(StepId.GameSettings);
         }
-
-        private static void Profiles() => StartupTracker.Reach(StepId.Profiles);
 
         private static void SelectProfile(IEftSession backendSession)
         {
@@ -206,6 +194,16 @@ namespace ACCESSGRANTED
             DeployHook(AccessTools.Method(typeof(MatchmakerTimeHasCome), nameof(MatchmakerTimeHasCome.ChangeCancelButtonVisibility)), nameof(CancelAvailable), t => new CancelAvailablePatch(t).Enable());
             DeployHook(AccessTools.Method(typeof(MatchmakerFinalCountdown), nameof(MatchmakerFinalCountdown.Show), new[] { typeof(MatchmakerFinalCountdown.FinalCountdownScreenController) }), nameof(CountdownShown), t => new CountdownShownPatch(t).Enable());
             DeployHook(AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted)), nameof(RaidStarted), t => new RaidStartedPatch(t).Enable());
+
+            // Inside "Starting the raid", which the deploy screen is told nothing about: the points
+            // the game itself passes, in this order. A game that skips one just shows fewer steps.
+            DeployHook(AccessTools.Method(typeof(EFT.Utilities.ClientMetricsEvents), nameof(EFT.Utilities.ClientMetricsEvents.SetPlayerSpawnEvent)), nameof(OperatorSpawning), t => new OperatorSpawningPatch(t).Enable());
+            DeployHook(AccessTools.Method(typeof(EFT.CameraControl.PlayerCameraController), nameof(EFT.CameraControl.PlayerCameraController.Create)), nameof(OperatorPlaced), t => new OperatorPlacedPatch(t).Enable());
+            DeployHook(AccessTools.Method(typeof(EFT.Utilities.ClientMetricsEvents), nameof(EFT.Utilities.ClientMetricsEvents.SetGamePooled)), nameof(LootReady), t => new LootReadyPatch(t).Enable());
+            DeployHook(AccessTools.Method(typeof(InGameMemoryManagement), nameof(InGameMemoryManagement.EnterRaidMemoryMode)), nameof(LastChecks), t => new LastChecksPatch(t).Enable());
+            // SPT 5 / EFT 1.3.5 has two weather controllers; a map uses one of them.
+            DeployHook(AccessTools.Method(typeof(EFT.Weather.WeatherControllerMono), nameof(EFT.Weather.WeatherControllerMono.SetWeatherNodes)), nameof(WeatherSet), t => new WeatherSetMonoPatch(t).Enable());
+            DeployHook(AccessTools.Method(typeof(EFT.Weather.WeatherControllerRs), nameof(EFT.Weather.WeatherControllerRs.SetWeatherNodes)), nameof(WeatherSet), t => new WeatherSetRsPatch(t).Enable());
         }
 
         private static void DeployHook(MethodInfo target, string hook, Action<MethodInfo> enable)
@@ -230,7 +228,8 @@ namespace ACCESSGRANTED
                     TerraOverlay.StepAsideForRaid("the game went straight on to load a raid (a transit)");
                     return;
                 }
-                StartupTracker.BeginDeploy();
+                StartupTracker.BeginDeploy(raidSettings?.SelectedLocation?.Id);
+                RaidBrief.Read(raidSettings, controller?.Session);
                 TerraOverlay.BeginDeploy(__instance, raidSettings);
             }
             catch (Exception e)
@@ -283,6 +282,18 @@ namespace ACCESSGRANTED
             TerraOverlay.Countdown(seconds);
         }
 
+        private static void OperatorSpawning() => StartupTracker.ReachDeploy(StepId.DeployOperator);
+
+        /// <summary>The operator is in and has a camera: the loot is next.</summary>
+        private static void OperatorPlaced() => StartupTracker.ReachDeploy(StepId.DeployLoot);
+
+        private static void LootReady() => StartupTracker.ReachDeploy(StepId.DeployHostiles);
+
+        /// <summary>The game tidies its memory once, right before the countdown.</summary>
+        private static void LastChecks() => StartupTracker.ReachDeploy(StepId.DeployFinal);
+
+        private static void WeatherSet(EFT.Weather.IWeatherCurve sky) => RaidBrief.NoteWeather(sky);
+
         private static void RaidStarted()
         {
             TerraOverlay.RaidStarted();
@@ -290,10 +301,20 @@ namespace ACCESSGRANTED
             TerraOverlay.StepAsideForRaid("the raid started");
         }
 
-        private static void Handbook() => StartupTracker.Reach(StepId.Handbook);
-        private static void WeaponBuilds() => StartupTracker.Reach(StepId.WeaponBuilds);
         private static void Voice() => StartupTracker.Reach(StepId.Voice);
-        private static void World() => StartupTracker.Reach(StepId.World);
+
+        /// <summary>
+        /// On a launch the tasks and traders come after the voice. On the way back from a raid the
+        /// game fetches them before it, and that is most of the wait.
+        /// </summary>
+        private static void MenuData()
+        {
+            if (StartupTracker.Kind != RunKind.Launch || StartupTracker.Current >= (int)StepId.Voice)
+            {
+                StartupTracker.Reach(StepId.MenuData);
+            }
+        }
+
         private static void MainMenu() => StartupTracker.Reach(StepId.MainMenu);
 
         private static int _itemCount;
@@ -383,17 +404,6 @@ namespace ACCESSGRANTED
         }
 
         /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
-        private sealed class IconCachePatch : AccessGrantedTargetPatch
-        {
-            internal IconCachePatch(System.Reflection.MethodBase target) : base(target)
-            {
-            }
-
-            [SPTushonka.Reflection.Patching.PatchPrefix]
-            private static void Prefix(object __instance) => IconCache(__instance);
-        }
-
-        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
         private sealed class GameSettingsPatch : AccessGrantedTargetPatch
         {
             internal GameSettingsPatch(System.Reflection.MethodBase target) : base(target)
@@ -402,17 +412,6 @@ namespace ACCESSGRANTED
 
             [SPTushonka.Reflection.Patching.PatchPrefix]
             private static void Prefix() => GameSettings();
-        }
-
-        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
-        private sealed class ProfilesPatch : AccessGrantedTargetPatch
-        {
-            internal ProfilesPatch(System.Reflection.MethodBase target) : base(target)
-            {
-            }
-
-            [SPTushonka.Reflection.Patching.PatchPrefix]
-            private static void Prefix() => Profiles();
         }
 
         /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
@@ -427,25 +426,14 @@ namespace ACCESSGRANTED
         }
 
         /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
-        private sealed class HandbookPatch : AccessGrantedTargetPatch
+        private sealed class MenuDataPatch : AccessGrantedTargetPatch
         {
-            internal HandbookPatch(System.Reflection.MethodBase target) : base(target)
+            internal MenuDataPatch(System.Reflection.MethodBase target) : base(target)
             {
             }
 
             [SPTushonka.Reflection.Patching.PatchPrefix]
-            private static void Prefix() => Handbook();
-        }
-
-        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
-        private sealed class WeaponBuildsPatch : AccessGrantedTargetPatch
-        {
-            internal WeaponBuildsPatch(System.Reflection.MethodBase target) : base(target)
-            {
-            }
-
-            [SPTushonka.Reflection.Patching.PatchPrefix]
-            private static void Prefix() => WeaponBuilds();
+            private static void Prefix() => MenuData();
         }
 
         /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
@@ -457,17 +445,6 @@ namespace ACCESSGRANTED
 
             [SPTushonka.Reflection.Patching.PatchPrefix]
             private static void Prefix() => Voice();
-        }
-
-        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
-        private sealed class WorldPatch : AccessGrantedTargetPatch
-        {
-            internal WorldPatch(System.Reflection.MethodBase target) : base(target)
-            {
-            }
-
-            [SPTushonka.Reflection.Patching.PatchPrefix]
-            private static void Prefix() => World();
         }
 
         /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
@@ -578,6 +555,83 @@ namespace ACCESSGRANTED
 
             [SPTushonka.Reflection.Patching.PatchPostfix]
             private static void Postfix() => RaidStarted();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class GameDataPatch : AccessGrantedTargetPatch
+        {
+            internal GameDataPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix() => GameData();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class OperatorSpawningPatch : AccessGrantedTargetPatch
+        {
+            internal OperatorSpawningPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix() => OperatorSpawning();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class OperatorPlacedPatch : AccessGrantedTargetPatch
+        {
+            internal OperatorPlacedPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix() => OperatorPlaced();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class LootReadyPatch : AccessGrantedTargetPatch
+        {
+            internal LootReadyPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix() => LootReady();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class LastChecksPatch : AccessGrantedTargetPatch
+        {
+            internal LastChecksPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix() => LastChecks();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class WeatherSetMonoPatch : AccessGrantedTargetPatch
+        {
+            internal WeatherSetMonoPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(EFT.Weather.WeatherControllerMono __instance) => WeatherSet(__instance.backendWeatherCurve);
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class WeatherSetRsPatch : AccessGrantedTargetPatch
+        {
+            internal WeatherSetRsPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(EFT.Weather.WeatherControllerRs __instance) => WeatherSet(__instance._backendWeatherCurve);
         }
     }
 }
