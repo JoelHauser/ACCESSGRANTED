@@ -35,7 +35,7 @@ namespace ACCESSGRANTED
         public const string PluginName = "ACCESS GRANTED";
 
         /// <summary>Must match the csproj's Version. Two places, and they have to agree.</summary>
-        public const string PluginVersion = "2.1.0";
+        public const string PluginVersion = "3.0.0";
 
         internal static ManualLogSource Logger;
 

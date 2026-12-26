@@ -758,7 +758,7 @@ namespace ACCESSGRANTED
                 }
                 if (_phase == Phase.Loading && _introClock >= IntroLength && (!Deploying || StartupTracker.Preview))
                 {
-                    DeployScene.CoveredMenu(_screen);
+                    DeployScene.CoveredMenu();
                 }
             }
 
