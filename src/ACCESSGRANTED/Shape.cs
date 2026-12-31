@@ -17,8 +17,9 @@ namespace ACCESSGRANTED
     {
         public Shape(System.IntPtr pointer) : base(pointer) { }
 
-        private readonly List<UIVertex> _vertices = new List<UIVertex>();
-        private readonly List<int> _indices = new List<int>();
+        private readonly Il2CppBuffer<Vector3> _positions = new Il2CppBuffer<Vector3>(32);
+        private readonly Il2CppBuffer<Color32> _colors = new Il2CppBuffer<Color32>(32);
+        private readonly Il2CppBuffer<int> _indices = new Il2CppBuffer<int>(64);
 
         // Scratch space for the polygons, shared by every shape: the drawings rebuilt each
         // frame (the pipework's flow) then make no garbage. Main thread only, like all UI.
@@ -43,7 +44,8 @@ namespace ACCESSGRANTED
 
         internal void Clear()
         {
-            _vertices.Clear();
+            _positions.Clear();
+            _colors.Clear();
             _indices.Clear();
         }
 
@@ -56,9 +58,9 @@ namespace ACCESSGRANTED
         {
             float x = 0f;
             float y = 0f;
-            for (int i = 0; i < _vertices.Count; i++)
+            for (int i = 0; i < _positions.Count; i++)
             {
-                Vector3 p = _vertices[i].position;
+                Vector3 p = _positions[i];
                 x = UMath.Max(x, UMath.Abs(p.x));
                 y = UMath.Max(y, UMath.Abs(p.y));
             }
@@ -98,7 +100,7 @@ namespace ACCESSGRANTED
             }
 
             Color32 clear = Clear(color);
-            int start = _vertices.Count;
+            int start = _positions.Count;
             for (int i = 0; i < n; i++)
             {
                 Add(points[i], color);
@@ -199,7 +201,7 @@ namespace ACCESSGRANTED
             Color32 clear = Clear(color);
 
             // Four rings of vertices per step: clear, solid, solid, clear.
-            int start = _vertices.Count;
+            int start = _positions.Count;
             for (int i = 0; i <= steps; i++)
             {
                 Vector2 d = Direction(startDegrees + sweepDegrees * i / steps);
@@ -235,7 +237,7 @@ namespace ACCESSGRANTED
             float startThickness, float endThickness, Color32 startColor, Color32 endColor)
         {
             int steps = UMath.Max(2, UMath.CeilToInt(UMath.Abs(sweepDegrees) / 1.5f));
-            int start = _vertices.Count;
+            int start = _positions.Count;
             for (int i = 0; i <= steps; i++)
             {
                 float f = i / (float)steps;
@@ -265,7 +267,7 @@ namespace ACCESSGRANTED
             Vector2 d = Direction(degrees);
             Vector2 tangent = UMath.Mul(new Vector2 { x = d.y, y = -d.x }, (sign * Feather));
             Color32 clear = Clear(color);
-            int start = _vertices.Count;
+            int start = _positions.Count;
             Add(UMath.Mul(d, inner), color);
             Add(UMath.Mul(d, outer), color);
             Add(UMath.Add(UMath.Mul(d, outer), tangent), clear);
@@ -290,10 +292,8 @@ namespace ACCESSGRANTED
 
         private void Add(Vector2 position, Color32 color)
         {
-            UIVertex vertex = UIVertex.simpleVert;
-            vertex.position = UMath.ToVector3(position);
-            vertex.color = color;
-            _vertices.Add(vertex);
+            _positions.Add(UMath.ToVector3(position));
+            _colors.Add(color);
         }
 
         private void Index(int a, int b, int c)
@@ -309,10 +309,8 @@ namespace ACCESSGRANTED
         // code and killed the game (CoreCLR ExecutionEngineException). The mesh is built here instead and
         // handed to the CanvasRenderer, the way Hologram does it.
         private Mesh _shapeMesh;
-        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3> _shapePositions;
-        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32> _shapeColors;
-        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector4> _shapeUvs;
-        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int> _shapeIndices;
+        // One picture coordinate per vertex, all zero and never written: these shapes are flat colour.
+        private Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector2> _shapeUvs;
         private static bool _shapeFailed;
 
         public override void UpdateGeometry()
@@ -320,43 +318,28 @@ namespace ACCESSGRANTED
             // Called from native UI code: nothing may escape it.
             try
             {
+                // Counted with the terminal's own work, so the log's ms/frame includes it.
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (_shapeMesh == null)
                 {
                     _shapeMesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
                     _shapeMesh.MarkDynamic();
                 }
-                int count = _vertices.Count;
-                if (_shapePositions == null || _shapePositions.Length < count)
+                var positions = _positions.Upload();
+                if (_shapeUvs == null || _shapeUvs.Length != positions.Length)
                 {
-                    int size = System.Math.Max(4, count);
-                    _shapePositions = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(size);
-                    _shapeColors = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(size);
-                    _shapeUvs = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector4>(size);
-                }
-                for (int i = 0; i < count; i++)
-                {
-                    UIVertex v = _vertices[i];
-                    _shapePositions[i] = v.position;
-                    _shapeColors[i] = v.color;
-                    _shapeUvs[i] = v.uv0;
-                }
-                if (_shapeIndices == null || _shapeIndices.Length < _indices.Count)
-                {
-                    _shapeIndices = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>(System.Math.Max(3, _indices.Count));
-                }
-                for (int i = 0; i < _indices.Count; i++)
-                {
-                    _shapeIndices[i] = _indices[i];
+                    _shapeUvs = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector2>(positions.Length);
                 }
 
                 // Property setters, whole buffers: every SetVertices/SetColors array overload ends in an interop wrapper with invalid IL
                 // (InvalidProgramException). Unused tail vertices are never indexed, so nothing extra draws.
                 _shapeMesh.Clear();
-                _shapeMesh.vertices = _shapePositions;
-                _shapeMesh.colors32 = _shapeColors;
+                _shapeMesh.vertices = positions;
+                _shapeMesh.colors32 = _colors.Upload();
                 _shapeMesh.SetUVs(0, _shapeUvs);
-                _shapeMesh.SetTriangles(_shapeIndices, 0, _indices.Count, 0, false, 0);
+                _shapeMesh.SetTriangles(_indices.Upload(), 0, _indices.Count, 0, false, 0);
                 canvasRenderer.SetMesh(_shapeMesh);
+                StartupTracker.NoteTerminal((System.Diagnostics.Stopwatch.GetTimestamp() - started) / (float)System.Diagnostics.Stopwatch.Frequency, frame: false);
             }
             catch (System.Exception e)
             {
@@ -365,6 +348,23 @@ namespace ACCESSGRANTED
                     _shapeFailed = true;
                     AccessGrantedPlugin.Logger.LogError("Shape mesh failed (logged once): " + e);
                 }
+            }
+        }
+
+        /// <summary>The mesh is hidden from Unity's own clean-up, so it goes with the shape or never.</summary>
+        public override void OnDestroy()
+        {
+            try
+            {
+                base.OnDestroy();
+                if (_shapeMesh != null)
+                {
+                    Destroy(_shapeMesh);
+                }
+            }
+            catch (System.Exception e)
+            {
+                AccessGrantedPlugin.Logger.LogWarning("Shape cleanup failed: " + e.Message);
             }
         }
     }

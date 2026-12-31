@@ -297,7 +297,10 @@ namespace ACCESSGRANTED
         {
             try
             {
+                // Counted with the terminal's own work, so the log's ms/frame includes it.
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
                 Upload();
+                StartupTracker.NoteTerminal((System.Diagnostics.Stopwatch.GetTimestamp() - started) / (float)System.Diagnostics.Stopwatch.Frequency, frame: false);
             }
             catch (Exception e)
             {
