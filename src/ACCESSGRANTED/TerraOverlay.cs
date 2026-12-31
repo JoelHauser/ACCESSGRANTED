@@ -743,6 +743,12 @@ namespace ACCESSGRANTED
             {
                 return;
             }
+            // Loading or already on its way out: neither may cover a cutscene.
+            if (CutsceneShowing())
+            {
+                CutsceneStarted("the game is playing a cutscene");
+                return;
+            }
 
             float real = Time.unscaledTime;
             _frameDt = UMath.Min(Time.unscaledDeltaTime, MaxFrameStep);
